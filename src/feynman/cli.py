@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 from pathlib import Path
 
-from feynman import __version__, diagnostics
+from feynman import __version__, cache, diagnostics, preview, publishing
 from feynman.build import build_document
 from feynman.collection import build_all, build_book
 from feynman.editor import DEFAULT_PORT, EditorUnavailableError, serve_editor
@@ -145,7 +146,86 @@ def main(argv: list[str] | None = None) -> int:
         help="Do not open a browser; print the URL only (useful in headless/CI).",
     )
 
+    default_source = publishing.default_source()
+    new = sub.add_parser("new", help="Start a dated Markdown draft.")
+    new.add_argument("title")
+    new.add_argument(
+        "-d", "--dir", dest="source_dir", type=Path, default=default_source
+    )
+
+    serve = sub.add_parser(
+        "serve", help="Preview drafts on localhost and reload on edits."
+    )
+    serve.add_argument(
+        "--port", type=int, default=8000, help="Port (0 selects a free port)."
+    )
+    check = sub.add_parser(
+        "check", help="Validate a site and relative links without publishing."
+    )
+    check.add_argument(
+        "--drafts", action="store_true", help="Include unpublished articles."
+    )
+    publish = sub.add_parser(
+        "publish", help="Prepare a validated site for GitHub Pages."
+    )
+    publish.add_argument("-o", "--out", type=Path, default=Path("_site"))
+    publish.add_argument(
+        "--push",
+        action="store_true",
+        help="Also push the generated site to origin/gh-pages.",
+    )
+    for command in (serve, check, publish):
+        command.add_argument(
+            "source_dir",
+            type=Path,
+            nargs="?",
+            default=default_source,
+            help="Content folder (default: configured site or posts/).",
+        )
+    for command in (build, build_all_parser, book_parser, serve, check, publish):
+        group = command.add_mutually_exclusive_group()
+        group.add_argument(
+            "--cache-dir",
+            type=Path,
+            default=Path(".feynman-cache"),
+            help="Directory for cached execution results.",
+        )
+        group.add_argument(
+            "--no-cache",
+            dest="cache_dir",
+            action="store_const",
+            const=None,
+            help="Recompute all results without reading or writing a cache.",
+        )
+
     args = parser.parse_args(argv)
+    try:
+        with cache.session(getattr(args, "cache_dir", None)):
+            return _run(args)
+    except FileExistsError as exc:
+        print(f"error: {exc.filename or exc} already exists", file=sys.stderr)
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+    return 2
+
+
+def _run(args) -> int:
+    if args.command == "new":
+        dest = publishing.new_post(args.title, args.source_dir)
+        print(f"Draft created at {dest}. Set draft: false when ready.")
+        return 0
+
+    if args.command in {"serve", "check", "publish"}:
+        if not args.source_dir.is_dir():
+            print(f"error: no such directory: {args.source_dir}", file=sys.stderr)
+            return 2
+        if args.command == "serve":
+            if not 0 <= args.port <= 65535:
+                raise ValueError("port must be between 0 and 65535")
+            return preview.serve(args.source_dir, args.port, args.cache_dir)
+        if args.command == "check":
+            return publishing.verify(args.source_dir, drafts=args.drafts)
+        return publishing.verify(args.source_dir, args.out, push=args.push)
 
     if args.command == "build":
         if not args.source.is_file():
@@ -234,7 +314,6 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         return 0
 
-    parser.print_help()
     return 1
 
 

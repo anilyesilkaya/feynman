@@ -66,6 +66,7 @@ PREFIX_KINDS: dict[str, Kind] = {
     "sec": Kind("sec", "Section", "sections"),
     "eq": Kind("eq", "Equation", "equations"),
     "fig": Kind("fig", "Figure", "figures"),
+    "exp": Kind("exp", "Figure", "figures"),
     "viz": Kind("viz", "Figure", "figures"),
     "lst": Kind("lst", "Listing", "listings"),
     "tbl": Kind("tbl", "Table", "tables"),
@@ -281,6 +282,8 @@ def collect_targets(
                 register(parse_cell_label(tok.content))
             else:
                 register(brace_id(tok.info))
+        elif tok.type == "experiment":
+            register(tok.meta.get("id"))
         elif tok.type == "container_viz_open":
             # The viz id (``#viz-...``) is parsed by the directive module, so
             # the label we register is exactly the id it puts on the <figure>.

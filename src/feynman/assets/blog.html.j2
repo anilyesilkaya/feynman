@@ -1,0 +1,81 @@
+{% extends "base.html.j2" -%}
+
+{% block hero %}
+<header class="blog-masthead">
+  <h1 class="feynman-title">{{ title|e }}</h1>
+  {% if subtitle %}<p>{{ subtitle|e }}</p>{% endif %}
+</header>
+{% endblock %}
+
+{% block layout %}
+<div id="notebook">
+  {% if author_page %}
+  <a class="blog-return" href="index.html">← All writing</a>
+  {% else %}
+  {% set features = posts|selectattr('featured')|list %}
+  {% set books = posts|selectattr('is_book')|list %}
+  {% if features or groups or books %}
+  <div class="blog-highlights">
+    {% if features %}
+    <section>
+      <h2 class="eyebrow hero-kicker">Featured</h2>
+      {% for post in features %}
+      <a class="blog-feature" href="{{ post.url|e }}">
+        <h3>{{ post.title|e }}</h3>
+        <p>{{ post.subtitle|e }}</p>
+        <span>Read article &nbsp;→</span>
+      </a>
+      {% endfor %}
+    </section>
+    {% endif %}
+    {% if groups or books %}
+    <section class="blog-series">
+      <h2 class="eyebrow hero-kicker">Series</h2>
+      {% for series, parts in groups.items() %}
+      <h3>{{ series|e }}</h3>
+      <ol>
+        {% for post in parts %}
+        <li><a href="{{ post.url|e }}">{{ post.title|e }}</a></li>
+        {% endfor %}
+      </ol>
+      {% endfor %}
+      {% for book in books %}
+      <h3><a href="{{ book.url|e }}">{{ book.title|e }} →</a></h3>
+      <p>{{ book.subtitle|e }}</p>
+      {% endfor %}
+    </section>
+    {% endif %}
+  </div>
+  {% endif %}
+  <section class="blog-archive">
+    <h2>All writing</h2>
+    <form class="blog-filters js-only" role="search" data-feynman-search action="#" onsubmit="return false">
+      <input class="search-input" type="search" aria-label="Search articles" placeholder="Search articles…" autocomplete="off">
+      <select class="search-input" aria-label="Filter by topic" data-topic>
+        <option value="">All topics</option>
+        {% for topic in topics %}<option value="{{ topic|e }}">{{ topic|e }}</option>{% endfor %}
+      </select>
+      <span class="search-status sr-only" role="status"></span>
+    </form>
+    <ol data-feynman-post-list>
+      {% for post in posts %}
+      <li data-post-url="{{ post.url|e }}" data-tags='{{ post.tags|tojson }}'>
+        <a class="blog-entry" href="{{ post.url|e }}">
+          <span class="blog-date">{{ post.date|e or ('Book' if not post.minutes else '') }}</span>
+          <div>
+            <h3>{{ post.title|e }}</h3>
+            {% if post.subtitle %}<p>{{ post.subtitle|e }}</p>{% endif %}
+            {% if post.tags %}<small>{{ post.tags|join(' · ')|e }}</small>{% endif %}
+          </div>
+          {% if post.minutes %}<span class="blog-time">{{ post.minutes }} min read</span>{% endif %}
+        </a>
+      </li>
+      {% endfor %}
+    </ol>
+    <p data-feynman-search-empty hidden>No matching articles. Try another topic or search term.</p>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block footer_note %}{{ publication.site.author|e or publication.site.title|e }}{% endblock %}

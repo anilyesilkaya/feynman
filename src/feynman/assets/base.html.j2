@@ -5,9 +5,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>{{ title }}</title>
+  <title>{{ title|e }}</title>
   {%- if subtitle %}
-  <meta name="description" content="{{ subtitle }}">
+  <meta name="description" content="{{ subtitle|e }}">
+  {%- endif %}
+  {%- if publication %}
+  <meta property="og:title" content="{{ title|e }}">
+  <meta property="og:type" content="{{ 'article' if publication.minutes else 'website' }}">
+  <meta property="og:site_name" content="{{ publication.site.title|e }}">
+  <meta property="og:description" content="{{ (subtitle or publication.site.tagline)|e }}">
+  <meta name="twitter:card" content="{{ 'summary_large_image' if publication.social_image else 'summary' }}">
+  {%- if publication.social_image %}
+  <meta property="og:image" content="{{ publication.social_image|e }}">
+  {%- endif %}
+  {%- if publication.canonical %}
+  <link rel="canonical" href="{{ publication.canonical|e }}">
+  <meta property="og:url" content="{{ publication.canonical|e }}">
+  <link rel="alternate" type="application/rss+xml" href="{{ publication.root }}feed.xml" title="{{ publication.site.title|e }}">
+  {%- endif %}
   {%- endif %}
   {%- if inline %}
   <style>{{ assets.pygments.content }}</style>
@@ -43,7 +58,7 @@
     <div class="feynman-container feynman-header-inner">
       <div class="brand">
         <a class="feynman-wordmark" href="#top" aria-label="feynman, back to top">feynman<b>.</b></a>
-        <span class="brand-tag">{{ tagline }}</span>
+        <span class="brand-tag">{{ tagline|e }}</span>
       </div>
       <nav class="header-actions" aria-label="Page navigation">
         {%- if nav.prev %}
@@ -63,6 +78,14 @@
           <span class="chapter-nav-label">Next</span>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
         </a>
+        {%- endif %}
+        {%- if publication %}
+          {%- if publication.site.author and not author_page %}
+        <a class="home-link publication-link" href="{{ publication.root }}author.html">About</a>
+          {%- endif %}
+          {%- if publication.canonical %}
+        <a class="home-link publication-link" href="{{ publication.root }}feed.xml">RSS</a>
+          {%- endif %}
         {%- endif %}
         {%- block header_extra %}{% endblock %}
         <button class="icon-button feynman-theme-toggle js-only" type="button" aria-label="Switch to dark theme" aria-pressed="false">
@@ -97,6 +120,12 @@
     </div>
     {%- endblock %}
 
+    {%- if publication and publication.minutes %}
+    <p class="blog-reading">
+      {%- if publication.series %}{{ publication.series|e }} · {% endif -%}
+      {{ publication.minutes }} min read
+    </p>
+    {%- endif %}
     {%- block layout %}
     <div class="notebook-layout" id="notebook">
       <aside class="contents js-only" aria-hidden="true">
@@ -110,6 +139,14 @@
       </article>
     </div>
     {%- endblock %}
+    {%- if publication and publication.related %}
+    <nav class="blog-related" aria-label="Related articles">
+      <h2 class="eyebrow">Related articles</h2>
+      {%- for item in publication.related %}
+      <a href="{{ item.url|e }}">{{ item.title|e }} →</a>
+      {%- endfor %}
+    </nav>
+    {%- endif %}
     {%- if nav.prev or nav.next %}
     <nav class="chapter-pager" aria-label="Chapter navigation">
       {%- if nav.prev %}

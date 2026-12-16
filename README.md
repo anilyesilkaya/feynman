@@ -1,8 +1,8 @@
 # Feynman
 
 An authoring system for interactive technical explanations — a Python-native
-static-site generator that turns one Markdown document into a themeable HTML
-page, either as a portable folder or a single self-contained file.
+static-site generator that turns Markdown into standalone HTML, searchable
+blogs and interconnected books.
 
 **[View the live demo →](https://feynman.yesilkaya.dev/)**
 
@@ -10,6 +10,10 @@ Feynman is for articles where the reader should be able to do more than read:
 follow the mathematics, read the code, see the code's output, and drive a
 visualisation — all from a single page, with almost no JavaScript shipped to the
 browser.
+
+[Blog quickstart](#write-and-publish-a-technical-blog) ·
+[Interactive experiments](#interactive-python-experiments) ·
+[Execution cache](#reuse-calculations-across-edits)
 
 ## What it does
 
@@ -120,8 +124,7 @@ feynman build my-first-post.md  # compiles it to _site/my-first-post.html
 feature — prose, mathematics, a static code block, and an executed `{python}`
 cell. It never overwrites an existing file unless you pass `--force`, and
 `--minimal` writes just front matter and a heading instead of the feature tour.
-Feynman is a single-document generator, so `init` creates *one file*, not a
-project tree.
+Use `init` for one document and `new` for a blog draft.
 
 ```bash
 feynman build examples/demo.md -o _site
@@ -140,6 +143,132 @@ feynman build examples/demo.md -o _site --inline
 ```
 
 That writes just `_site/demo.html` with nothing beside it.
+
+### Write and publish a technical blog
+
+For a new writing project, run these commands in an empty directory with
+Feynman installed.
+
+```bash
+feynman new "Understanding Entropy"
+feynman serve
+```
+
+`new` creates `posts/understanding-entropy.md` as a dated draft. A new
+empty content directory also gets a starter `feynman.yml`. Existing posts
+are never overwritten. `serve` previews published posts and drafts on
+`http://127.0.0.1:8000/`, rebuilds after edits and reloads open pages. It
+serves generated files from a temporary directory. Stop with Ctrl+C.
+
+```bash
+feynman check --drafts       # include work in progress
+# Change draft to false in the posts you want to publish.
+feynman check                # check public pages and relative links
+feynman publish              # build a Pages-ready _site/ locally
+```
+
+The commands look for `feynman.yml` in the current folder, `posts/` and
+`examples/`, in that order, and default to `posts/`. Use `new --dir notes`,
+`serve notes`, `check notes` or `publish notes -o public` for another folder.
+To preview this repository's examples install `".[demo]"` and run
+`feynman serve examples`.
+
+The opt-in blog layout works with `build-all` too. Without `blog: true`,
+collections keep their existing search listing. A minimal site configuration
+looks like this.
+
+```yaml
+blog: true
+title: Notes on learning
+tagline: Experiments in probability and machine learning.
+author: A. Writer
+bio: I teach signal processing through small, reproducible examples.
+base_url: https://username.github.io/notes
+# image: https://username.github.io/notes/cover.png
+```
+
+- Set `base_url` to the full public URL, including any project path. Feynman
+  generates `feed.xml`, `sitemap.xml` and canonical links when it is present.
+  The sitemap includes book chapters. The feed lists each book once.
+- `author` and `bio` supply the About page. With `author` set, `author.md`
+  is reserved. Per-article `authors` override the site credit.
+- Use `featured: true` for a lead article and `series: Learning from scratch`
+  to group articles in reading order. Use ISO dates like `2026-09-16`.
+  Chapter folders still build as ordered books.
+- `tags: [probability, entropy]` enables topic browsing. Related links
+  prioritise the same series, then shared tags and recent dates. Read time
+  is estimated at 200 words per minute.
+- Use `image: figures/cover.png` in a post for a local social preview image
+  or give an absolute web URL. The site-wide image accepts an absolute URL.
+- `check` and `publish` build in a temporary folder and fail on diagnostics,
+  broken relative links and missing local HTML anchors. They do not contact
+  external sites. A failed check leaves your published pages in place.
+
+### Interactive Python experiments
+
+A slider experiment asks a question that the reader can answer by changing a
+parameter. See [the mean](examples/squared-error.md) and
+[gradient descent](examples/gradient-descent.md) for complete articles.
+
+````markdown
+Move the weight in @exp-gradient. Where does the first update land?
+
+::: experiment {#exp-gradient title="A single gradient step"}
+```python
+alpha = slider(0, 1, step=0.05, default=0.2)
+w = slider(-5, 5, step=0.5, default=2)
+x = [i / 10 for i in range(-50, 51)]
+plot(x, [v**2 for v in x], label="Loss")
+point(w, w**2, label="Start")
+next_w = w - alpha * 2 * w
+point(next_w, next_w**2, label="After one step")
+```
+:::
+````
+
+Each block contains exactly one fenced `python` or `{python}` snippet.
+Assign each slider to a top-level variable using literal numeric arguments.
+The default grid has 20 intervals. Endpoints and the requested default are
+always included. Use `plot(xs, ys, label="…")` for a line and `point(x, y)`
+for a marker. Keep the series and labels consistent across all frames.
+`math` is available and `np` is available if NumPy is installed.
+
+Feynman runs each experiment in its own build-time Python process, with a
+fresh namespace per frame, independently of notebook cells. Axes stay fixed
+and identical shapes are stored once. Each experiment is limited to 1,024
+frames, 12 series, 4,096 points per line, 75,000 unique samples and 30
+seconds. Increase the slider step or reduce the sample count for large plots.
+
+The initial frame is plain SVG. A small browser script updates it from
+embedded data. Run `feynman build examples/gradient-descent.md --inline`
+for a single offline HTML file. There is no browser Python runtime, CDN
+or application server.
+
+**Only build trusted documents.** Experiments and executable cells run
+author-supplied Python with your account's permissions. This also applies
+to `serve`, `check` and automated builds. The worker timeout is a resource
+limit. It provides no security isolation.
+
+### Reuse calculations across edits
+
+Experiment results are cached in `.feynman-cache/` by default. Notebook
+cells share state, so set `cache: true` in front matter to cache all
+successful `{python}` cells in a document together. Only enable this for
+reproducible computations. A cache hit skips side effects such as writing
+files. Set `cache: false` to disable caching for a document.
+
+```yaml
+cache: true
+cache_inputs: [data/samples.csv, helpers.py]
+```
+
+The key includes code, the execution implementation, interpreter, installed
+package versions, source path, working directory and file contents listed
+in `cache_inputs`. Those paths are relative to the Markdown file. Declare
+all local inputs explicitly. For live network data, environment-dependent
+computations or unseeded randomness, use `--no-cache`. Prose, navigation and
+HTML are rendered on every build. Use `--cache-dir PATH` to relocate the
+cache. Keep it outside the published site and treat it as trusted build data.
 
 ### Strict builds
 
@@ -376,7 +505,20 @@ explicit. Press Ctrl+C in the terminal to stop the server.
 
 ## Deployment
 
-`.github/workflows/pages.yml` builds `examples/demo.md` in CI and publishes it to
+For a separate writing repository, `feynman publish` stages the validated
+static site locally in `_site/` and adds `.nojekyll`. You can upload this
+directory as a Pages artifact from your own CI.
+
+To use branch-based Pages hosting, run `feynman publish --push` from your
+writing repository. This extra flag uses Git and your configured `origin`
+to publish just the generated files to the `gh-pages` branch. It leaves your
+current branch and staging area alone, never force-pushes, and refuses to
+take over an existing unmanaged branch. Configure Pages to serve the root
+of `gh-pages` for this option. For a custom domain, retain the `CNAME`
+on that branch.
+
+This repository already uses GitHub Actions. Its existing
+`.github/workflows/pages.yml` builds the `examples/` collection and publishes it to
 GitHub Pages on every push to `main`. To enable it once:
 
 1. **Settings → Pages → Build and deployment → Source → GitHub Actions.**

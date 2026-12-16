@@ -22,13 +22,12 @@ ship the smaller, stable JSON and let the client index it.
 from __future__ import annotations
 
 import json
-import sys
 from dataclasses import dataclass, field
-from html.parser import HTMLParser
 from pathlib import Path
 
-from feynman import build, crossref, diagnostics, manifest, render
+from feynman import blog, build, crossref, diagnostics, manifest, render
 from feynman.parse import meta_text, split_front_matter
+from feynman.text import html_to_text
 
 # Front-matter key that keeps a post out of the build entirely.
 DRAFT_KEY = "draft"
@@ -42,42 +41,6 @@ CONTENTS_NAME = "contents.html"
 # Source stems whose generated page would collide with a builder's own artefact.
 # A source named e.g. ``index.md`` is reported and skipped, not silently clobbered.
 _RESERVED_STEMS = {"index", "search-index", "contents"}
-# Tags whose text content is machine data, not prose, and must not pollute the
-# search index (viz payloads ride in <script type="application/json">).
-_SKIP_TEXT_TAGS = {"script", "style"}
-
-
-class _TextExtractor(HTMLParser):
-    """Collect human-readable text from rendered body HTML, skipping data tags."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self._chunks: list[str] = []
-        self._skip_depth = 0
-
-    def handle_starttag(self, tag: str, attrs: object) -> None:
-        if tag in _SKIP_TEXT_TAGS:
-            self._skip_depth += 1
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag in _SKIP_TEXT_TAGS and self._skip_depth:
-            self._skip_depth -= 1
-
-    def handle_data(self, data: str) -> None:
-        if self._skip_depth == 0:
-            self._chunks.append(data)
-
-    @property
-    def text(self) -> str:
-        # Collapse whitespace so the index is compact and word-based.
-        return " ".join("".join(self._chunks).split())
-
-
-def html_to_text(html: str) -> str:
-    """Return the collapsed plain text of ``html`` (script/style stripped)."""
-    parser = _TextExtractor()
-    parser.feed(html)
-    return parser.text
 
 
 @dataclass
@@ -95,6 +58,10 @@ class Post:
     authors: str = ""
     tags: list[str] = field(default_factory=list)
     text: str = ""
+    featured: bool = False
+    series: str = ""
+    minutes: int = 0
+    is_book: bool = False
 
     def index_record(self) -> dict:
         """The (id-less) record shape stored in ``search-index.json``."""
@@ -127,7 +94,7 @@ def _is_draft(meta: dict) -> bool:
     return bool(value)
 
 
-def _discover_sources(source_dir: Path, out_dir: Path) -> list[Path]:
+def _discover_sources(source_dir: Path, out_dir: Path, *, books=False) -> list[Path]:
     """Prepare ``out_dir`` and return the ``*.md`` files under ``source_dir``.
 
     Shared by both multi-document builders: coerces the paths, creates the
@@ -136,7 +103,7 @@ def _discover_sources(source_dir: Path, out_dir: Path) -> list[Path]:
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     sources = sorted(p for p in source_dir.glob("*.md") if p.is_file())
-    if not sources:
+    if not sources and not books:
         diagnostics.warn(f"no .md files found in {source_dir}")
     return sources
 
@@ -153,12 +120,13 @@ def _discover_books(source_dir: Path) -> list[Path]:
     return sorted(
         d
         for d in source_dir.iterdir()
-        if d.is_dir() and any(d.glob("*.md"))
+        if d.is_dir() and not d.name.startswith(".") and any(d.glob("*.md"))
     )
 
 
 def build_all(
-    source_dir: Path, out_dir: Path, *, title: str = "", tagline: str = ""
+    source_dir: Path, out_dir: Path, *, title: str = "", tagline: str = "",
+    include_drafts: bool = False,
 ) -> SiteResult:
     """Build every ``*.md`` in ``source_dir`` into ``out_dir`` with search.
 
@@ -169,7 +137,10 @@ def build_all(
     """
     source_dir = Path(source_dir)
     out_dir = Path(out_dir)
-    sources = _discover_sources(source_dir, out_dir)
+    books = _discover_books(source_dir) if source_dir.is_dir() else []
+    sources = _discover_sources(source_dir, out_dir, books=bool(books))
+    site = blog.load(source_dir, title, tagline)
+    chapter_paths = []
 
     result = SiteResult()
     posts: list[Post] = []
@@ -179,30 +150,53 @@ def build_all(
     # gate below the loop.
     pending_pages: list[tuple[Path, str]] = []
 
+    articles = []
     for source in sources:
         # A source whose stem would overwrite a generated artefact (index.html,
         # search-index.json, contents.html) is reported and skipped, never
         # silently clobbered by the listing written after this loop.
+        if site and site.author and source.stem == "author":
+            diagnostics.warn("author.md conflicts with the generated author page", source=source)
+            result.skipped.append(source)
+            continue
         if source.stem in _RESERVED_STEMS:
-            print(
-                f"error: {source.name}: '{source.stem}' is a reserved name in a "
+            diagnostics.warn(
+                f"'{source.stem}' is a reserved name in a "
                 f"collection (it would overwrite the generated {source.stem} page); "
                 f"rename the file.",
-                file=sys.stderr,
+                source=source,
             )
             result.skipped.append(source)
             continue
 
         # Peek at front matter first so a draft never runs the pipeline.
         meta = split_front_matter(source.read_text(encoding="utf-8")).meta or {}
-        if _is_draft(meta):
+        if not include_drafts and _is_draft(meta):
             result.skipped.append(source)
             continue
 
-        # Each post's header gets a Home link back to the collection listing.
-        page = build.render_page(
-            source, out_dir, inline=False, home_url=LISTING_NAME
+        post = Post(
+            url=f"{source.stem}.html",
+            title=meta_text(meta.get("title")) or source.stem,
+            subtitle=meta_text(meta.get("subtitle")),
+            date=meta_text(meta.get("date")),
+            authors=meta_text(meta.get("authors")) or (site.author if site else ""),
+            tags=build.doc_tags(meta),
+            series=meta_text(meta.get("series")),
+            featured=meta.get("featured") is True,
         )
+        posts.append(post)
+        articles.append((source, post))
+
+    # All titles and tags are known before the first page renders. Related links
+    # therefore need neither an HTML rewrite nor a second execution pass.
+    for source, post in articles:
+        page = build.render_page(
+            source, out_dir, inline=False, home_url=LISTING_NAME, site=site,
+            related=blog.related_posts(post, posts) if site else (),
+        )
+        post.text = html_to_text(page.body)
+        post.minutes = page.minutes
         out_html = out_dir / f"{source.stem}.html"
         # Buffered, not written here: under ``--strict`` a diagnostic from *any*
         # page must stop the whole site from publishing, and a page rendered
@@ -213,33 +207,21 @@ def build_all(
         owned.extend([out_html, *page.media])
         css_layers.update(page.css_files)
 
-        posts.append(
-            Post(
-                url=out_html.name,
-                title=meta_text(page.meta.get("title")) or source.stem,
-                subtitle=meta_text(page.meta.get("subtitle")),
-                date=meta_text(page.meta.get("date")),
-                authors=meta_text(page.meta.get("authors")),
-                # Same resolution the page templates use, so a post tagged with
-                # either `tags` or the older `keywords` lists and searches alike.
-                tags=build.doc_tags(page.meta),
-                text=html_to_text(page.body),
-            )
-        )
-
     # Books: each subfolder of chapters becomes its own interconnected book under
     # out/<name>/ and one card on this listing linking to its contents page. A
     # book carries no date, so it lists among the undated entries. Its card text
     # is the chapter titles/subtitles, so a search for a chapter name finds it.
-    for book_dir in _discover_books(source_dir):
+    for book_dir in books:
         # The book sits one level down (out/<name>/), so its contents page links
         # Home up to this collection's listing at the site root.
         book = build_book(
-            book_dir, out_dir / book_dir.name, home_url=f"../{LISTING_NAME}"
+            book_dir, out_dir / book_dir.name, home_url=f"../{LISTING_NAME}", site=site,
+            include_drafts=include_drafts,
         )
-        if not book.pages:
+        if diagnostics.should_abort() or not book.pages:
             continue  # empty subfolder: build_book already warned
         result.books.append(book.contents)
+        chapter_paths.extend(f"{book_dir.name}/{c.url}" for c in book.chapters)
         chapter_text = " ".join(
             f"{c.title} {c.subtitle}".strip() for c in book.chapters
         )
@@ -249,6 +231,7 @@ def build_all(
                 title=book.title,
                 subtitle=f"A {len(book.chapters)}-chapter book.",
                 tags=["book"],
+                is_book=True,
                 text=chapter_text,
             )
         )
@@ -276,8 +259,16 @@ def build_all(
         posts,
         title=title or source_dir.resolve().name or "Posts",
         tagline=tagline or "Ideas, made understandable.",
+        site=site,
     )
     owned.extend([result.index, result.listing])
+    if site:
+        css_layers.add("theme-blog.css")
+        owned.append(out_dir / "theme-blog.css")
+        if site.author:
+            owned.append(_write_listing(out_dir, posts, title=site.author,
+                                        tagline=site.tagline, site=site, author=True))
+        owned.extend(blog.write_xml(out_dir, site, posts, chapter_paths))
 
     # Shared sidecar assets, written once. Include every theme layer any post
     # used, plus the MiniSearch runtime the listing page loads.
@@ -312,29 +303,40 @@ def _write_index(out_dir: Path, posts: list[Post]) -> Path:
     return path
 
 
-def _write_listing(out_dir: Path, posts: list[Post], *, title: str, tagline: str) -> Path:
+def _write_listing(out_dir: Path, posts: list[Post], *, title: str, tagline: str,
+                   site=None, author=False) -> Path:
     """Render the ``search`` template into ``index.html``."""
-    template = build._ENV.get_template("search.html.j2")
+    name = "author.html" if author else LISTING_NAME
+    template = build._ENV.get_template("blog.html.j2" if site else "search.html.j2")
+    layers = [build.BASE_CSS]
+    if site:
+        title = site.author if author else site.title
+        tagline = site.tagline
+        layers.append("theme-blog.css")
     html = template.render(
         title=title,
         theme="light",
-        style="notebook",
-        subtitle="",
+        style="blog" if site else "notebook",
+        subtitle=(site.bio if author else site.tagline) if site else "",
+        publication=site.page(name) if site else None,
+        author_page=author,
+        home_url=LISTING_NAME if author else None,
+        topics=sorted({tag for p in posts for tag in p.tags}, key=str.casefold),
+        groups=blog.series_groups(posts) if site else {},
         tagline=tagline,
         kicker="",
         hero_title=title,
         source_url="",
-        posts=[p.index_record() for p in posts],
+        posts=posts,
         nav={},
         inline=False,
-        # The listing is a plain notebook-themed page: base CSS + feynman.js only.
         assets={
-            "css": [{"href": build.BASE_CSS}],
+            "css": [{"href": layer} for layer in layers],
             "pygments": {"href": build.PYGMENTS_CSS_NAME},
             "js": {"href": "feynman.js"},
         },
     )
-    path = out_dir / LISTING_NAME
+    path = out_dir / name
     path.write_text(html, encoding="utf-8")
     return path
 
@@ -400,6 +402,8 @@ def build_book(
     title: str = "",
     tagline: str = "",
     home_url: str | None = None,
+    site: blog.Blog | None = None,
+    include_drafts: bool = False,
 ) -> BookResult:
     """Build a folder of ``*.md`` chapters into an interconnected book.
 
@@ -431,16 +435,16 @@ def build_book(
     for source in sources:
         # A chapter named contents.md would overwrite the generated contents page.
         if source.stem in _RESERVED_STEMS:
-            print(
-                f"error: {source.name}: '{source.stem}' is a reserved name in a book "
+            diagnostics.warn(
+                f"'{source.stem}' is a reserved name in a book "
                 f"(it would overwrite the generated {source.stem} page); rename the file.",
-                file=sys.stderr,
+                source=source,
             )
             result.skipped.append(source)
             continue
         text = source.read_text(encoding="utf-8")
         meta = split_front_matter(text).meta or {}
-        if _is_draft(meta):
+        if not include_drafts and _is_draft(meta):
             result.skipped.append(source)
             continue
         ordered.append((source, meta, text))
@@ -511,6 +515,7 @@ def build_book(
             current_url=chapter.url,
             nav=nav,
             chapter=chapter.number,
+            site=site,
         )
         out_html = out_dir / chapter.url
         pending_pages.append((out_html, page.html))
@@ -536,6 +541,7 @@ def build_book(
         title=book_title,
         tagline=tagline or "Read cover to cover.",
         home_url=home_url,
+        site=site,
     )
     owned.append(result.contents)
 
@@ -558,6 +564,7 @@ def _write_contents(
     title: str,
     tagline: str,
     home_url: str | None = None,
+    site: blog.Blog | None = None,
 ) -> Path:
     """Render the book's spanning contents page into ``contents.html``."""
     template = build._ENV.get_template("contents.html.j2")
@@ -565,6 +572,7 @@ def _write_contents(
         title=title,
         theme="light",
         style="book",
+        publication=site.page(f"{out_dir.name}/{CONTENTS_NAME}") if site else None,
         subtitle="",
         tagline=tagline,
         kicker="Table of contents",

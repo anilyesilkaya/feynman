@@ -1100,12 +1100,14 @@ customElements.define("feynman-viz", FeynmanViz);
   const cards = Array.from(list.querySelectorAll("[data-post-url]"));
   const byUrl = new Map(cards.map((li) => [li.dataset.postUrl, li]));
   const originalOrder = cards.slice();
+  const topic = form.querySelector("[data-topic]");
+  const inTopic = (li) => !topic || !topic.value || JSON.parse(li.dataset.tags).includes(topic.value);
 
   const say = (msg) => { if (status) status.textContent = msg; };
 
   const showAll = () => {
-    for (const li of originalOrder) { li.hidden = false; list.appendChild(li); }
-    if (empty) empty.hidden = true;
+    for (const li of originalOrder) { li.hidden = !inTopic(li); list.appendChild(li); }
+    if (empty) empty.hidden = originalOrder.some(li => !li.hidden);
     say("");
   };
 
@@ -1114,12 +1116,12 @@ customElements.define("feynman-viz", FeynmanViz);
     // Reorder the list to match relevance, then hide the non-matches.
     results.forEach((r) => {
       const li = byUrl.get(r.url);
-      if (li) { li.hidden = false; list.appendChild(li); matched.add(li); }
+      if (li && inTopic(li)) { li.hidden = false; list.appendChild(li); matched.add(li); }
     });
     for (const li of originalOrder) if (!matched.has(li)) li.hidden = true;
-    if (empty) empty.hidden = results.length > 0;
-    say(results.length
-      ? `${results.length} result${results.length === 1 ? "" : "s"}.`
+    if (empty) empty.hidden = matched.size > 0;
+    say(matched.size
+      ? `${matched.size} result${matched.size === 1 ? "" : "s"}.`
       : "No posts match your search.");
   };
 
@@ -1131,7 +1133,7 @@ customElements.define("feynman-viz", FeynmanViz);
 
   const runQuery = (q) => {
     const query = q.trim();
-    if (!query) { showAll(); return; }
+    if (!query) { pending = null; showAll(); return; }
     if (!engine) { pending = query; say("Searching…"); return; }
     // Prefix + fuzzy matching so partial words and small typos still hit.
     showResults(engine.search(query, { prefix: true, fuzzy: 0.2 }));
@@ -1164,7 +1166,49 @@ customElements.define("feynman-viz", FeynmanViz);
     clearTimeout(timer);
     timer = setTimeout(() => runQuery(input.value), 120);
   });
+  if (topic) topic.addEventListener("change", () => runQuery(input.disabled ? "" : input.value));
   // Load the index eagerly so the first keystroke is responsive.
   if (document.readyState !== "loading") load();
   else document.addEventListener("DOMContentLoaded", load);
 })();
+
+// Each range selects a sample, including defaults between regular steps.
+// Python's itertools.product advances the rightmost dimension fastest.
+for (const panel of document.querySelectorAll("[data-experiment]")) {
+  const { values, frames, shapes, readings } = JSON.parse(panel.dataset.experiment);
+  const inputs = [...panel.querySelectorAll('input[type="range"]')];
+  const marks = panel.querySelectorAll("[data-shape]");
+  const labels = panel.querySelectorAll("[data-reading]");
+  const reset = panel.querySelector("button");
+  const update = () => {
+    let index = 0;
+    inputs.forEach((input, i) => {
+      const value = String(values[i][input.valueAsNumber]);
+      input.closest("label").querySelector("output").textContent = value;
+      input.setAttribute("aria-valuetext", value);
+      index = index * values[i].length + input.valueAsNumber;
+    });
+    labels.forEach(label => {
+      label.textContent = readings[frames[index][label.dataset.reading]];
+    });
+    marks.forEach((mark, i) => {
+      const shape = shapes[frames[index][i]];
+      if (Array.isArray(shape)) {
+        mark.setAttribute("cx", shape[0]);
+        mark.setAttribute("cy", shape[1]);
+      } else {
+        mark.setAttribute("points", shape);
+      }
+    });
+  };
+  inputs.forEach(input => {
+    input.disabled = false;
+    input.addEventListener("input", update);
+  });
+  reset.disabled = false;
+  reset.addEventListener("click", () => {
+    inputs.forEach(input => { input.value = input.defaultValue; });
+    update();
+  });
+  update();
+}
