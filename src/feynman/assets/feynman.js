@@ -1175,9 +1175,10 @@ customElements.define("feynman-viz", FeynmanViz);
 // Each range selects a sample, including defaults between regular steps.
 // Python's itertools.product advances the rightmost dimension fastest.
 for (const panel of document.querySelectorAll("[data-experiment]")) {
-  const { values, frames, shapes } = JSON.parse(panel.dataset.experiment);
+  const { values, frames, shapes, readings } = JSON.parse(panel.dataset.experiment);
   const inputs = [...panel.querySelectorAll('input[type="range"]')];
   const marks = panel.querySelectorAll("[data-shape]");
+  const labels = panel.querySelectorAll("[data-reading]");
   const reset = panel.querySelector("button");
   const update = () => {
     let index = 0;
@@ -1186,6 +1187,9 @@ for (const panel of document.querySelectorAll("[data-experiment]")) {
       input.closest("label").querySelector("output").textContent = value;
       input.setAttribute("aria-valuetext", value);
       index = index * values[i].length + input.valueAsNumber;
+    });
+    labels.forEach(label => {
+      label.textContent = readings[frames[index][label.dataset.reading]];
     });
     marks.forEach((mark, i) => {
       const shape = shapes[frames[index][i]];

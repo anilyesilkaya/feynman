@@ -95,6 +95,7 @@ class DocumentCache:
         if result is None:
             return None
         payload = json.dumps(result, separators=(",", ":")).encode()
+        tmp = None
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
@@ -102,7 +103,7 @@ class DocumentCache:
                 f.write(hashlib.sha256(payload).hexdigest().encode() + b"\n" + payload)
             os.replace(tmp, path)
         except OSError as exc:
-            if "tmp" in locals():
+            if tmp is not None:
                 tmp.unlink(missing_ok=True)
             diagnostics.warn(f"cannot write execution cache: {exc}", source=self.source)
         return result

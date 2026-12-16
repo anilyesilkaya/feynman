@@ -146,27 +146,57 @@ def main(argv: list[str] | None = None) -> int:
         help="Do not open a browser; print the URL only (useful in headless/CI).",
     )
 
+    default_source = publishing.default_source()
     new = sub.add_parser("new", help="Start a dated Markdown draft.")
     new.add_argument("title")
-    new.add_argument("-d", "--dir", dest="source_dir", type=Path, default=publishing.default_source())
+    new.add_argument(
+        "-d", "--dir", dest="source_dir", type=Path, default=default_source
+    )
 
-    serve = sub.add_parser("serve", help="Preview drafts on localhost and reload on edits.")
-    serve.add_argument("--port", type=int, default=8000, help="Port (0 selects a free port).")
-    check = sub.add_parser("check", help="Validate a site and relative links without publishing.")
-    check.add_argument("--drafts", action="store_true", help="Include unpublished articles.")
-    publish = sub.add_parser("publish", help="Prepare a validated site for GitHub Pages.")
+    serve = sub.add_parser(
+        "serve", help="Preview drafts on localhost and reload on edits."
+    )
+    serve.add_argument(
+        "--port", type=int, default=8000, help="Port (0 selects a free port)."
+    )
+    check = sub.add_parser(
+        "check", help="Validate a site and relative links without publishing."
+    )
+    check.add_argument(
+        "--drafts", action="store_true", help="Include unpublished articles."
+    )
+    publish = sub.add_parser(
+        "publish", help="Prepare a validated site for GitHub Pages."
+    )
     publish.add_argument("-o", "--out", type=Path, default=Path("_site"))
-    publish.add_argument("--push", action="store_true",
-                         help="Also push the generated site to origin/gh-pages.")
+    publish.add_argument(
+        "--push",
+        action="store_true",
+        help="Also push the generated site to origin/gh-pages.",
+    )
     for command in (serve, check, publish):
-        command.add_argument("source_dir", type=Path, nargs="?", default=publishing.default_source(),
-                             help="Content folder (default: configured site or posts/).")
+        command.add_argument(
+            "source_dir",
+            type=Path,
+            nargs="?",
+            default=default_source,
+            help="Content folder (default: configured site or posts/).",
+        )
     for command in (build, build_all_parser, book_parser, serve, check, publish):
         group = command.add_mutually_exclusive_group()
-        group.add_argument("--cache-dir", type=Path, default=Path(".feynman-cache"),
-                           help="Directory for cached execution results.")
-        group.add_argument("--no-cache", dest="cache_dir", action="store_const", const=None,
-                           help="Recompute all results without reading or writing a cache.")
+        group.add_argument(
+            "--cache-dir",
+            type=Path,
+            default=Path(".feynman-cache"),
+            help="Directory for cached execution results.",
+        )
+        group.add_argument(
+            "--no-cache",
+            dest="cache_dir",
+            action="store_const",
+            const=None,
+            help="Recompute all results without reading or writing a cache.",
+        )
 
     args = parser.parse_args(argv)
     try:

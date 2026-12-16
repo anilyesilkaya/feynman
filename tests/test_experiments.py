@@ -13,7 +13,7 @@ from feynman.render import render_document
 CODE = """a = slider(0, 1, step=0.5, default=0.25)
 b = slider(1, 2, 1, default=2)
 plot([0, 1], [0, 1], label="x < y")
-point(a, b)
+point(a, b, label="Selected")
 """
 BLOCK = '::: experiment {#exp-g title="A & B"}\n~~~python\n' + CODE + "~~~\n:::\n"
 
@@ -54,6 +54,7 @@ def test_render_inline_and_crossref(tmp_path, monkeypatch):
     )
     assert 'href="#exp-g">Figure 1' in html
     assert "Figure 1 · A &amp; B" in html and "x &lt; y" in html
+    assert 'data-reading="1">(0.25, 2)' in html
     assert 'aria-valuetext="0.25"' in html and "<polyline" in html
     data = json.loads(unescape(re.search('data-experiment="([^"]+)"', html)[1]))
     x, y = data["shapes"][data["frames"][3][1]]

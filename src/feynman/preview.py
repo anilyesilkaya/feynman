@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import tempfile
 import time
@@ -26,20 +27,23 @@ class _Handler(SimpleHTTPRequestHandler):
 
 def _snapshot(source, cache_dir):
     files = {}
-    for path in source.rglob("*"):
-        if any(
-            p.startswith(".") or p in {"_site", "__pycache__", "venv"}
-            for p in path.relative_to(source).parts
-        ):
-            continue
-        if cache_dir and path.resolve().is_relative_to(cache_dir.resolve()):
-            continue
-        try:
-            if path.is_file():
+    excluded = cache_dir.resolve() if cache_dir else None
+    for directory, children, names in os.walk(source):
+        root = Path(directory)
+        children[:] = [
+            name
+            for name in children
+            if not name.startswith(".")
+            and name not in {"_site", "__pycache__", "venv"}
+            and (root / name).resolve() != excluded
+        ]
+        for name in names:
+            path = root / name
+            try:
                 stat = path.stat()
                 files[path] = (stat.st_size, stat.st_mtime_ns)
-        except FileNotFoundError:
-            continue  # editor atomic save
+            except FileNotFoundError:
+                continue  # editor atomic save
     return files
 
 

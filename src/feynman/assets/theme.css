@@ -871,7 +871,8 @@ feynman-viz {
 .exp-color-3 { color: var(--warning); }
 .exp-legend, .exp-controls { display: flex; flex-wrap: wrap; gap: 0.5rem 1.2rem; }
 .exp-legend { justify-content: center; font-weight: 600; font-size: 0.86rem; }
-.exp-legend span::before { content: "● "; }
+.exp-legend [data-reading] { font-variant-numeric: tabular-nums; }
+.exp-legend > span::before { content: "● "; }
 .exp-controls { margin: 1.1rem 0; align-items: center; }
 .exp-controls label { display: grid; grid-template-columns: 1fr auto; flex: 1 1 10rem; }
 .exp-controls input { width: 100%; grid-column: span 2; margin: 8px 0; accent-color: var(--accent); }

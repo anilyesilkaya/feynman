@@ -25,8 +25,9 @@ an algorithm we will need when we *cannot* see the answer.
 ## Predict the next reading
 
 In @exp-gradient, the blue curve is the loss. The green dot is where we
-start and the red line joins eight consecutive updates. Keep $w=2$ and
-try three learning rates. Which gets to zero first?
+start and the red line joins eight consecutive updates. Each pair below
+the graph gives the weight and its squared error, $(w,L(w))$. Keep
+$w=2$ and try three learning rates. Which gets to zero first?
 
 - Set **alpha** to **0.1** and watch the steps get shorter.
 - Try **0.5**. Now move the starting weight. Does the answer change?

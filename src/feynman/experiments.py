@@ -88,7 +88,11 @@ def _chart(data, title):
     xmin, dx = _bounds(data["shapes"], 0)
     ymin, dy = _bounds(data["shapes"], 1)
     shapes = []
-    for shape in data["shapes"]:
+    readings = {}
+    for i, shape in enumerate(data["shapes"]):
+        if len(shape) == 1:
+            x, y = shape[0]
+            readings[i] = f"({x:.4g}, {y:.4g})"
         coords = [
             [
                 round(70 + (x - xmin) / dx * 510, 2),
@@ -122,10 +126,14 @@ def _chart(data, title):
         )
     legend = []
     for j, (kind, label) in enumerate(data["series"]):
-        shape = shapes[data["frames"][index][j]]
+        shape_id = data["frames"][index][j]
+        shape = shapes[shape_id]
         color = f"exp-color-{j % 4}"
         if label:
-            legend.append(f'<span class="{color}">{escape(label)}</span>')
+            reading = ""
+            if kind == "point":
+                reading = f' <span data-reading="{j}">{readings[shape_id]}</span>'
+            legend.append(f'<span class="{color}">{escape(label)}{reading}</span>')
         if kind == "point":
             element = f'circle cx="{shape[0]}" cy="{shape[1]}" r="6"'
         else:
@@ -139,12 +147,13 @@ def _chart(data, title):
             "values": [p["values"] for p in data["controls"]],
             "frames": data["frames"],
             "shapes": shapes,
+            "readings": readings,
         },
         separators=(",", ":"),
     )
     return (
         f'<div data-experiment="{escape(payload)}">{"".join(svg)}'
-        f'<div class="exp-legend">{"".join(legend)}</div>'
+        f'<div class="exp-legend" aria-live="polite">{"".join(legend)}</div>'
         f'<div class="exp-controls">{"".join(controls)}'
         '<button type="button" disabled>Reset</button></div></div>'
     )
