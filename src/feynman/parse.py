@@ -21,7 +21,7 @@ from mdit_py_plugins.footnote import footnote_plugin
 from mdit_py_plugins.front_matter import front_matter_plugin
 from mdit_py_plugins.tasklists import tasklists_plugin
 
-from feynman import crossref, diagnostics
+from feynman import crossref, diagnostics, experiments
 
 VIZ_NAME = "viz"
 BOX_NAME = "box"
@@ -88,11 +88,13 @@ def make_md() -> MarkdownIt:
         # how a table opts into ``.sortable`` styling and a ``#tbl-`` id.
         .use(attrs_block_plugin)
         .use(anchors_plugin, min_level=2, max_level=3, permalink=False)
+        .use(container_plugin, "experiment")
         .use(container_plugin, VIZ_NAME, validate=_viz_validate)
         .use(container_plugin, BOX_NAME, validate=_box_validate)
         .use(container_plugin, FIGURE_NAME, validate=_figure_validate)
         .use(container_plugin, STEP_NAME, validate=_step_validate)
     )
+    md.core.ruler.after("block", "experiments", experiments.fold)
     # Cross-referencing: `@label` references (an inline rule, before emphasis so
     # it claims the `@`) and explicit `{#sec-...}` heading ids (a core rule after
     # `anchor`, so an author's section label overrides the auto-slug).

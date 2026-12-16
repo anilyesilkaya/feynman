@@ -21,7 +21,8 @@ from markdown_it.token import Token
 
 from html import escape
 
-from feynman import boxes, crossref, diagnostics, directives, figures
+from feynman import boxes, crossref, diagnostics, directives, experiments, figures
+from feynman.cache import DocumentCache
 from feynman.collect import AssetCollector
 from feynman.crossref import Target
 from feynman.execute import CellResult, execute_cells
@@ -236,8 +237,10 @@ class FeynmanRenderer(RendererHTML):
         targets: dict[str, Target] | None = None,
         current_url: str = "",
         parser=None,
+        cache=None,
     ):
         super().__init__()
+        self._cache = cache or DocumentCache(None, {})
         self._cells = cell_results
         self._exec_cursor = 0
         self._collector = collector
@@ -296,6 +299,13 @@ class FeynmanRenderer(RendererHTML):
         return crossref.render_xref(
             self._targets.get(label), label, self._current_url
         )
+
+    def experiment(self, tokens, idx, options, env):
+        token = tokens[idx]
+        listing = self.fence([Token("fence", "code", 0, info="python", content=token.content)],
+                             0, options, env)
+        target = self._targets.get(token.meta.get("id"))
+        return experiments.render(token, target, self._cache, listing)
 
     # --- code fences -------------------------------------------------------
     def fence(self, tokens, idx, options, env):
@@ -551,7 +561,8 @@ def render_document(
         for warning in _cell_option_warnings(cell_source):
             diagnostics.warn(warning, source=source)
 
-    cell_results = execute_cells(exec_sources)
+    cache = DocumentCache(source, doc.meta)
+    cell_results = cache.cells(exec_sources, execute_cells)
 
     # A cell that raised is captured (its traceback is baked into the page), but
     # an *unexpected* traceback is a build problem: report it so ``--strict`` can
@@ -570,6 +581,7 @@ def render_document(
         targets=targets,
         current_url=current_url,
         parser=md,
+        cache=cache,
     )
     # Some plugins install their render rules on the renderer *instance* that
     # existed when ``make_md()`` ran (``MarkdownIt.add_render_rule`` binds to

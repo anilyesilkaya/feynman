@@ -1168,3 +1168,40 @@ customElements.define("feynman-viz", FeynmanViz);
   if (document.readyState !== "loading") load();
   else document.addEventListener("DOMContentLoaded", load);
 })();
+
+// Each range selects a sample, including defaults between regular steps.
+// Python's itertools.product advances the rightmost dimension fastest.
+for (const panel of document.querySelectorAll("[data-experiment]")) {
+  const { values, frames, shapes } = JSON.parse(panel.dataset.experiment);
+  const inputs = [...panel.querySelectorAll('input[type="range"]')];
+  const marks = panel.querySelectorAll("[data-shape]");
+  const reset = panel.querySelector("button");
+  const update = () => {
+    let index = 0;
+    inputs.forEach((input, i) => {
+      const value = String(values[i][input.valueAsNumber]);
+      input.closest("label").querySelector("output").textContent = value;
+      input.setAttribute("aria-valuetext", value);
+      index = index * values[i].length + input.valueAsNumber;
+    });
+    marks.forEach((mark, i) => {
+      const shape = shapes[frames[index][i]];
+      if (Array.isArray(shape)) {
+        mark.setAttribute("cx", shape[0]);
+        mark.setAttribute("cy", shape[1]);
+      } else {
+        mark.setAttribute("points", shape);
+      }
+    });
+  };
+  inputs.forEach(input => {
+    input.disabled = false;
+    input.addEventListener("input", update);
+  });
+  reset.disabled = false;
+  reset.addEventListener("click", () => {
+    inputs.forEach(input => { input.value = input.defaultValue; });
+    update();
+  });
+  update();
+}

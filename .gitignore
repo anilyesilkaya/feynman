@@ -14,3 +14,6 @@ venv/
 # Feynman build output
 _site/
 examples/_site/
+
+# Content-addressed execution results
+.feynman-cache/
