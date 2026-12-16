@@ -19,11 +19,12 @@ from pathlib import Path
 
 from jinja2 import Environment, FunctionLoader
 
-from feynman import diagnostics, manifest
+from feynman import blog, diagnostics, manifest
 from feynman.collect import AssetCollector
 from feynman.highlight import get_style_css
 from feynman.parse import meta_list, meta_text
 from feynman.render import render_document
+from feynman.text import html_to_text
 from feynman.themes import BASE_CSS, resolve
 
 #: Front-matter keys that supply a document's tags, in precedence order.
@@ -85,6 +86,7 @@ class RenderedPage:
     meta: dict
     body: str
     css_files: tuple[str, ...]
+    minutes: int = 0
     media: tuple[Path, ...] = ()  # local images copied into out_dir/media/ (portable)
 
 
@@ -98,6 +100,8 @@ def render_page(
     current_url: str = "",
     nav: dict | None = None,
     chapter: int | None = None,
+    site: blog.Blog | None = None,
+    related=(),
 ) -> RenderedPage:
     """Run the pipeline for one ``source`` and return its :class:`RenderedPage`.
 
@@ -152,8 +156,21 @@ def render_page(
 
     template = _ENV.get_template(theme.template)
     title = meta.get("title", source.stem)
+    publication = None
+    minutes = 0
+    if site:
+        minutes = max(1, (len(html_to_text(body).split()) + 199) // 200)
+        folder = f"{source.parent.name}/" if chapter else ""
+        image = meta_text(meta.get("image"))
+        if image and not image.startswith(("http://", "https://")):
+            image = site.url(folder + collector.resolve(image))
+        publication = site.page(
+            f"{folder}{source.stem}.html", image=image, minutes=minutes,
+            related=related, series=meta_text(meta.get("series")),
+        )
     html = template.render(
         title=title,
+        publication=publication,
         theme=meta.get("theme", "light"),
         style=theme.name,
         subtitle=meta.get("subtitle", ""),
@@ -168,7 +185,7 @@ def render_page(
         # macros receive the same shapes: text for the credits, a list for tags.
         # `date`/`version` are coerced because YAML hands back a `date` object and
         # an `int` respectively.
-        authors=meta_text(meta.get("authors")),
+        authors=meta_text(meta.get("authors")) or (site.author if site else ""),
         date=meta_text(meta.get("date")),
         version=meta_text(meta.get("version")),
         tags=doc_tags(meta),
@@ -198,6 +215,7 @@ def render_page(
         meta=meta,
         body=body,
         css_files=css_files,
+        minutes=minutes,
         media=tuple(collector.copied),
     )
 

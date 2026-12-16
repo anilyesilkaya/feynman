@@ -1,0 +1,50 @@
+/* A compact journal cover. The article and book templates keep their own type. */
+[data-style="blog"] { --measure: 1040px; }
+[data-style="blog"] .brand-tag { display: none; }
+[data-style="blog"] main { padding-bottom: 80px; overflow-wrap: anywhere; }
+[data-style="blog"] main a { color: var(--ink); text-decoration: none; }
+[data-style="blog"] main a:hover, [data-style="blog"] main a:hover h3,
+[data-style="blog"] main .blog-return { color: var(--accent-strong); }
+.blog-masthead {
+  padding: clamp(36px, 6vw, 74px) 0 36px; border-bottom: 2px solid var(--ink);
+}
+.blog-masthead h1 { margin-bottom: 14px; }
+.blog-masthead p, .blog-feature p {
+  max-width: 58ch; margin: 0; color: var(--body); font: 1.23rem/1.5 var(--serif);
+}
+.blog-return { display: inline-block; margin: 28px 0; }
+.blog-highlights {
+  padding: 36px 0; display: flex; flex-wrap: wrap; gap: 36px; border-bottom: 1px solid var(--line);
+}
+.blog-highlights section { flex: 1.6 1 430px; }
+.blog-highlights .blog-series { flex: 1 1 270px; }
+.blog-highlights h3, .blog-archive h3 { font: 500 1.55rem/1.2 var(--serif); margin: 0; }
+.blog-feature { display: block; }
+.blog-feature + .blog-feature { border-top: 1px solid var(--line); margin-top: 28px; padding-top: 28px; }
+.blog-feature h3 { font-size: clamp(2rem, 4.2vw, 3.15rem); letter-spacing: -0.03em; line-height: 1.06; }
+.blog-feature p { margin: 15px 0; font-size: 1.1rem; }
+.blog-feature span { color: var(--accent-strong); font: 600 0.87rem var(--sans); }
+.blog-series h3 { font-size: 1.3rem; }
+.blog-series ol { padding-left: 1.5em; margin: 10px 0 25px; }
+.blog-series li, .blog-series p { color: var(--body); font: 0.91rem/1.6 var(--sans); margin: 5px 0; }
+.blog-series li::marker { color: var(--accent-strong); font-family: var(--mono); }
+.blog-archive { padding-top: 36px; display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
+.blog-archive h2 { font: 500 2rem var(--serif); margin: 0 auto 0 0; }
+.blog-filters { gap: 10px; max-width: 100%; }
+.blog-filters .search-input { padding: 10px; min-width: 0; font-size: 0.92rem; }
+.blog-filters select { max-width: 13rem; }
+.blog-archive ol { list-style: none; width: 100%; padding: 0; margin: 0; }
+.blog-entry {
+  display: grid; grid-template-columns: 120px 1fr 100px; gap: 16px;
+  align-items: baseline; border-top: 1px solid var(--line); padding: 26px 0;
+}
+.blog-entry p { color: var(--body); font: 1.04rem/1.5 var(--serif); margin: 6px 0; max-width: 68ch; }
+.blog-entry small { color: var(--accent-strong); font: 0.8rem var(--sans); }
+.blog-date, .blog-time { color: var(--body); font: 0.8rem var(--mono); }
+.blog-time { text-align: right; }
+@media (max-width: 670px) {
+  .blog-entry { display: flex; flex-wrap: wrap; gap: 10px; }
+  .blog-entry div { order: 1; width: 100%; }
+  .blog-time { margin-left: auto; }
+  .blog-filters { width: 100%; }
+}

@@ -882,3 +882,14 @@ feynman-viz {
 }
 .feynman-experiment summary { cursor: pointer; color: var(--accent-strong); font-weight: 600; }
 @media print { .exp-controls input, .exp-controls button { display: none; } }
+
+.blog-reading {
+  font: 0.85rem var(--sans); color: var(--body); margin: 1rem 0;
+}
+.blog-related { max-width: 760px; margin: 3rem auto; padding-top: 1rem; border-top: 1px solid var(--line); }
+.blog-related a { display: block; font: 1.2rem/1.8 var(--serif); color: var(--accent-strong); }
+@media (max-width: 660px) {
+  .feynman-header-inner:has(.publication-link) { height: auto; min-height: 62px; gap: 8px; }
+  .header-actions:has(.publication-link) { flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 6px 0; }
+  .header-actions:has(.publication-link) .home-link { padding-inline: 6px; font-size: 12px; height: 32px; }
+}

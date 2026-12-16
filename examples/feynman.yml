@@ -1,0 +1,6 @@
+blog: true
+title: feynman
+tagline: Interactive notes on mathematics, signals and machine learning.
+author: The feynman project
+bio: Feynman turns Markdown and Python into static technical articles. These examples pair derivations with small experiments you can run in a browser.
+base_url: https://feynman.yesilkaya.dev
