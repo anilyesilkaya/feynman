@@ -22,7 +22,6 @@ ship the smaller, stable JSON and let the client index it.
 from __future__ import annotations
 
 import json
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -121,12 +120,13 @@ def _discover_books(source_dir: Path) -> list[Path]:
     return sorted(
         d
         for d in source_dir.iterdir()
-        if d.is_dir() and any(d.glob("*.md"))
+        if d.is_dir() and not d.name.startswith(".") and any(d.glob("*.md"))
     )
 
 
 def build_all(
-    source_dir: Path, out_dir: Path, *, title: str = "", tagline: str = ""
+    source_dir: Path, out_dir: Path, *, title: str = "", tagline: str = "",
+    include_drafts: bool = False,
 ) -> SiteResult:
     """Build every ``*.md`` in ``source_dir`` into ``out_dir`` with search.
 
@@ -160,18 +160,18 @@ def build_all(
             result.skipped.append(source)
             continue
         if source.stem in _RESERVED_STEMS:
-            print(
-                f"error: {source.name}: '{source.stem}' is a reserved name in a "
+            diagnostics.warn(
+                f"'{source.stem}' is a reserved name in a "
                 f"collection (it would overwrite the generated {source.stem} page); "
                 f"rename the file.",
-                file=sys.stderr,
+                source=source,
             )
             result.skipped.append(source)
             continue
 
         # Peek at front matter first so a draft never runs the pipeline.
         meta = split_front_matter(source.read_text(encoding="utf-8")).meta or {}
-        if _is_draft(meta):
+        if not include_drafts and _is_draft(meta):
             result.skipped.append(source)
             continue
 
@@ -215,9 +215,10 @@ def build_all(
         # The book sits one level down (out/<name>/), so its contents page links
         # Home up to this collection's listing at the site root.
         book = build_book(
-            book_dir, out_dir / book_dir.name, home_url=f"../{LISTING_NAME}", site=site
+            book_dir, out_dir / book_dir.name, home_url=f"../{LISTING_NAME}", site=site,
+            include_drafts=include_drafts,
         )
-        if not book.pages:
+        if diagnostics.should_abort() or not book.pages:
             continue  # empty subfolder: build_book already warned
         result.books.append(book.contents)
         chapter_paths.extend(f"{book_dir.name}/{c.url}" for c in book.chapters)
@@ -402,6 +403,7 @@ def build_book(
     tagline: str = "",
     home_url: str | None = None,
     site: blog.Blog | None = None,
+    include_drafts: bool = False,
 ) -> BookResult:
     """Build a folder of ``*.md`` chapters into an interconnected book.
 
@@ -433,16 +435,16 @@ def build_book(
     for source in sources:
         # A chapter named contents.md would overwrite the generated contents page.
         if source.stem in _RESERVED_STEMS:
-            print(
-                f"error: {source.name}: '{source.stem}' is a reserved name in a book "
+            diagnostics.warn(
+                f"'{source.stem}' is a reserved name in a book "
                 f"(it would overwrite the generated {source.stem} page); rename the file.",
-                file=sys.stderr,
+                source=source,
             )
             result.skipped.append(source)
             continue
         text = source.read_text(encoding="utf-8")
         meta = split_front_matter(text).meta or {}
-        if _is_draft(meta):
+        if not include_drafts and _is_draft(meta):
             result.skipped.append(source)
             continue
         ordered.append((source, meta, text))

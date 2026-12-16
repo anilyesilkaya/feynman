@@ -48,7 +48,7 @@ def load(folder: Path, title: str, tagline: str) -> Blog | None:
     try:
         config = yaml.safe_load(path.read_text(encoding="utf-8"))
         if not isinstance(config, dict):
-            raise ValueError("expected a YAML mapping")
+            raise TypeError("expected a YAML mapping")
         if config.get("blog") is not True:
             if "blog" in config and config["blog"] is not False:
                 raise ValueError("blog must be true or false")
@@ -67,7 +67,7 @@ def load(folder: Path, title: str, tagline: str) -> Blog | None:
                 or (key == "base_url" and (u.query or u.fragment))
             ):
                 raise ValueError(f"{key} must be an absolute HTTP(S) URL")
-    except (yaml.YAMLError, ValueError) as exc:
+    except (yaml.YAMLError, TypeError, ValueError) as exc:
         diagnostics.warn(f"invalid site configuration: {exc}", source=path)
         return None
     return Blog(

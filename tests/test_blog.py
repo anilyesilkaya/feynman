@@ -5,7 +5,6 @@ import pytest
 from feynman import diagnostics
 from feynman.collection import build_all
 
-
 CONFIG = """blog: true
 title: Signals & Noise
 tagline: An engineer's notebook
