@@ -21,7 +21,7 @@ from mdit_py_plugins.footnote import footnote_plugin
 from mdit_py_plugins.front_matter import front_matter_plugin
 from mdit_py_plugins.tasklists import tasklists_plugin
 
-from feynman import crossref, diagnostics, experiments
+from feynman import crossref, csv_tables, diagnostics, experiments
 
 VIZ_NAME = "viz"
 BOX_NAME = "box"
@@ -93,6 +93,11 @@ def make_md() -> MarkdownIt:
         .use(container_plugin, BOX_NAME, validate=_box_validate)
         .use(container_plugin, FIGURE_NAME, validate=_figure_validate)
         .use(container_plugin, STEP_NAME, validate=_step_validate)
+    )
+    # Claim the directive before setext headings and definition lists. Pipe
+    # tables use the blockquote terminators to detect the end of their rows.
+    md.block.ruler.before(
+        "lheading", "csv_table", csv_tables.block, {"alt": ["paragraph", "blockquote"]}
     )
     md.core.ruler.after("block", "experiments", experiments.fold)
     # Cross-referencing: `@label` references (an inline rule, before emphasis so
