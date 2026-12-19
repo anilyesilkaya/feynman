@@ -894,3 +894,44 @@ feynman-viz {
   .header-actions:has(.publication-link) { flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 6px 0; }
   .header-actions:has(.publication-link) .home-link { padding-inline: 6px; font-size: 12px; height: 32px; }
 }
+
+.print-paper { font: 600 12px var(--sans); }
+.science-plot {
+  margin: 2em 0; padding: 12px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); font: 14px/1.5 var(--sans); min-width: 0;
+}
+.science-plot svg { width: 100%; display: block; touch-action: none; cursor: crosshair; }
+.science-plot svg:active { cursor: grabbing; }
+.science-plot output { display: block; font: 13px/2 var(--mono); overflow-wrap: anywhere; }
+.science-plot details { overflow: auto; max-height: 18rem; }
+.science-plot summary { color: var(--accent); cursor: pointer; }
+.science-plot figcaption { font: italic 1rem/1.5 var(--serif); margin-top: .75em; }
+.plot-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.plot-tools button { background: var(--paper); border: 1px solid var(--line); color: var(--ink);
+  font: 500 13px var(--sans); padding: 8px; border-radius: var(--radius); cursor: pointer; }
+.plot-tools button:last-child { margin-left: auto; color: var(--accent); }
+.plot-tools button:hover { border-color: var(--accent); }
+.bibliography li { scroll-margin-top: 6rem; overflow-wrap: anywhere; }
+.bibliography li:target { background: var(--accent-soft); }
+@page { margin: 18mm 16mm; }
+@media print {
+  .plot-tools, .science-plot output, .science-plot svg ~ details,
+  .pager, .blog-related, .feynman-footer, .hero-source, .js .contents,
+  .book-sidebar, .spec-sidebar { display: none !important; }
+  .feynman-hero { padding: 0 0 1em; }
+  .feynman-hero h1 { font-size: 26pt; }
+  .feynman-container { width: 100%; padding: 0; }
+  .feynman-prose { font-size: 11pt; line-height: 1.45; max-width: none; }
+  .feynman-prose :is(h1,h2,h3,h4) { break-after: avoid; }
+  .feynman-prose :is(p,li) { widows: 3; orphans: 3; }
+  .bibliography li, tr, .science-plot, .equation-panel { break-inside: avoid; }
+  .skip-link, .hero-kicker { display: none !important; }
+  .notebook-layout { padding: 12px 0; }
+  .feynman-prose h2 { font-size: 17pt; margin: 14pt 0 6pt; }
+  .feynman-prose p { margin-bottom: 8pt; line-height: 1.45; }
+  .equation-panel { margin: 10pt 0; padding: 10pt; }
+  .science-plot { margin: 10pt auto; padding: 6pt; max-width: 145mm; }
+  .bibliography { font-size: 10pt; }
+  .bibliography li:target { background: transparent; }
+  .page-break { break-before: page; }
+}
