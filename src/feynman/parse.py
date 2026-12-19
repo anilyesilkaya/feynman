@@ -21,7 +21,7 @@ from mdit_py_plugins.footnote import footnote_plugin
 from mdit_py_plugins.front_matter import front_matter_plugin
 from mdit_py_plugins.tasklists import tasklists_plugin
 
-from feynman import crossref, diagnostics, experiments
+from feynman import crossref, csv_tables, diagnostics, experiments
 
 VIZ_NAME = "viz"
 BOX_NAME = "box"
@@ -94,6 +94,7 @@ def make_md() -> MarkdownIt:
         .use(container_plugin, FIGURE_NAME, validate=_figure_validate)
         .use(container_plugin, STEP_NAME, validate=_step_validate)
     )
+    md.block.ruler.before("paragraph", "csv_table", csv_tables.block, {"alt": ["paragraph"]})
     md.core.ruler.after("block", "experiments", experiments.fold)
     # Cross-referencing: `@label` references (an inline rule, before emphasis so
     # it claims the `@`) and explicit `{#sec-...}` heading ids (a core rule after

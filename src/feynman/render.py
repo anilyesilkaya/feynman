@@ -21,7 +21,7 @@ from markdown_it.token import Token
 
 from html import escape
 
-from feynman import boxes, crossref, diagnostics, directives, experiments, figures
+from feynman import boxes, crossref, csv_tables, diagnostics, directives, experiments, figures
 from feynman.cache import DocumentCache
 from feynman.collect import AssetCollector
 from feynman.crossref import Target
@@ -445,6 +445,10 @@ class FeynmanRenderer(RendererHTML):
         return super().image(tokens, idx, options, env)
 
     # --- tables ------------------------------------------------------------
+    def csv_rows(self, tokens, idx, options, env):
+        root = self._collector.source_dir if self._collector else None
+        return csv_tables.render_rows(tokens[idx].content, root, env.get("source"))
+
     def table_open(self, tokens, idx, options, env):
         token = tokens[idx]
         target = self._targets.get(token.attrGet("id") or "")
@@ -593,5 +597,5 @@ def render_document(
         if name not in renderer.rules:
             renderer.rules[name] = rule.__get__(renderer)
     md.renderer = renderer
-    body = renderer.render(tokens, md.options, {})
+    body = renderer.render(tokens, md.options, {"source": source})
     return doc, body
