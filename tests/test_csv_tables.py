@@ -72,3 +72,34 @@ def test_paths_and_code_examples(tmp_path):
         assert len(session.items) == 3
     assert "private-value" not in html
     assert html.count("CSV data unavailable") == 3
+
+
+@pytest.mark.parametrize("before, after, expected", [
+    ("", "---", "<hr"),
+    ("", ": explanation", ": explanation"),
+    ("| Header |\n| --- |\n| previous |\n", "", "<td>previous</td>"),
+    ("> quoted\n", "", "<blockquote>"),
+])
+def test_csv_is_a_standalone_block(tmp_path, before, after, expected):
+    (tmp_path / "results.csv").write_text("Value\n1234\n")
+    source = tmp_path / "report.md"
+    source.write_text(f"{before}:::csv results.csv\n{after}\n")
+    html = build_document(source, tmp_path / "out").read_text()
+    assert html.count("<td>1234</td>") == 1
+    assert ":::csv results.csv" not in html
+    assert expected in html
+    if before.startswith(">"):
+        assert html.index("<td>1234</td>") > html.index("</blockquote>")
+
+
+def test_csv_label_before_horizontal_rule(tmp_path):
+    (tmp_path / "results.csv").write_text("Value\n1234\n")
+    source = tmp_path / "report.md"
+    source.write_text("See @tbl-data.\n\n{#tbl-data .sortable}\n:::csv results.csv\n---\n")
+    with diagnostics.session(strict=True) as session:
+        page = build_document(source, tmp_path / "out")
+        assert not session.items
+    html = page.read_text()
+    assert 'href="#tbl-data">Table 1</a>' in html
+    assert 'class="feynman-table feynman-table-sortable"' in html
+    assert "<hr" in html

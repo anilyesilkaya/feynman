@@ -94,7 +94,11 @@ def make_md() -> MarkdownIt:
         .use(container_plugin, FIGURE_NAME, validate=_figure_validate)
         .use(container_plugin, STEP_NAME, validate=_step_validate)
     )
-    md.block.ruler.before("paragraph", "csv_table", csv_tables.block, {"alt": ["paragraph"]})
+    # Claim the directive before setext headings and definition lists. Pipe
+    # tables use the blockquote terminators to detect the end of their rows.
+    md.block.ruler.before(
+        "lheading", "csv_table", csv_tables.block, {"alt": ["paragraph", "blockquote"]}
+    )
     md.core.ruler.after("block", "experiments", experiments.fold)
     # Cross-referencing: `@label` references (an inline rule, before emphasis so
     # it claims the `@`) and explicit `{#sec-...}` heading ids (a core rule after
