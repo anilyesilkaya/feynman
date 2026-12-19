@@ -1212,3 +1212,150 @@ for (const panel of document.querySelectorAll("[data-experiment]")) {
   });
   update();
 }
+
+// Native print preserves the SVG paths, MathML and citation links.
+document.querySelector(".print-paper")?.addEventListener("click", () => window.print());
+
+function sciencePlot(figure, index) {
+  const labels = Array.from(figure.querySelectorAll("th"), th => th.textContent);
+  const rows = Array.from(figure.querySelectorAll("tbody tr"),
+    tr => Array.from(tr.cells, cell => Number(cell.textContent)));
+  const log = [figure.dataset.x, figure.dataset.y].map(s => s === "log");
+  const data = rows.map(row => row.map((v, i) => log[i ? 1 : 0] ? Math.log10(v) : v));
+  const colors = ["#ae492c", "#136e83", "#7856ac", "#317548", "#b1740a"];
+  const L = 86, T = 24, W = 606, H = 300;
+  const clip = "plot-clip-" + index;
+  const initial = [[Infinity, -Infinity], [Infinity, -Infinity]];
+  for (const row of data) row.forEach((v, j) => {
+    const bounds = initial[j ? 1 : 0];
+    bounds[0] = Math.min(bounds[0], v);
+    bounds[1] = Math.max(bounds[1], v);
+  });
+  for (const b of initial) {
+    const pad = (b[1] - b[0]) * .05 || .5;
+    b[0] -= pad;
+    b[1] += pad;
+  }
+  let view = initial;
+  const toolbar = document.createElement("div");
+  toolbar.className = "plot-tools";
+  const output = document.createElement("output");
+  output.setAttribute("aria-live", "off");
+  const hint = "Inspect a point · Drag to pan";
+  output.textContent = hint;
+  function node(parent, tag, attrs, text) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+    if (text != null) el.textContent = text;
+    parent?.append(el);
+    return el;
+  }
+  const svg = node(null, "svg", {viewBox:"0 0 720 414", role:"img",
+    "aria-label": labels.slice(1).join(", ") + " vs " + labels[0],
+    "font-family":"Arial, sans-serif", "font-size":16, fill:"#29342e"});
+  figure.prepend(toolbar, svg, output);
+  const project = (v, [a,b]) => (v-a)/(b-a);
+  const x = v => L + W * project(v, view[0]);
+  const y = v => T + H * (1-project(v, view[1]));
+  const marker = node(null,"circle",{r:8,fill:"none",stroke:"#29342e","stroke-width":2});
+  function clearPoint() {
+    marker.remove();
+    output.textContent = hint;
+  }
+  function draw() {
+    clearPoint();
+    svg.replaceChildren();
+    node(svg, "rect", {width:720,height:414,fill:"white"});
+    const mask = node(node(svg,"defs",{}),"clipPath",{id:clip});
+    node(mask,"rect",{x:L,y:T,width:W,height:H});
+    view.forEach(([a,b], axis) => {
+      const base = 10 ** Math.floor(Math.log10((b-a)/5));
+      const step = log[axis] && b-a >= 3 ? Math.ceil((b-a)/7)
+        : base * [1,2,5,10].find(n => n*base >= (b-a)/6);
+      for (let i=0; i<10; i++) {
+        const v = (Math.ceil(a/step)+i)*step;
+        if (v > b) break;
+        const tick = String(Number((log[axis] ? 10**v : v).toPrecision(4)));
+        node(svg,"line",axis
+          ? {x1:L,x2:L+W,y1:y(v),y2:y(v),stroke:"#dce2de"}
+          : {y1:T,y2:T+H,x1:x(v),x2:x(v),stroke:"#dce2de"});
+        node(svg,"text",axis
+          ? {x:L-9,y:y(v)+5,"text-anchor":"end"}
+          : {x:x(v),y:T+H+23,"text-anchor":"middle"},tick);
+      }
+    });
+    node(svg,"text",{x:L+W/2,y:376,"text-anchor":"middle"},labels[0]+(log[0]?" (log)":""));
+    const layer = node(svg,"g",{"clip-path":"url(#"+clip+")"});
+    labels.slice(1).forEach((name,i) => {
+      const color = colors[i%colors.length];
+      const points = data.map(row => [x(row[0]),y(row[i+1])]);
+      if (figure.dataset.mode === "line")
+        node(layer,"polyline",{points:points.join(" "),stroke:color,"stroke-width":2.6,fill:"none"});
+      if (points.length <= 300 || figure.dataset.mode === "scatter")
+        for (const [cx,cy] of points) node(layer,"circle",{cx,cy,r:4,fill:color});
+      const pos = L + i*W/(labels.length-1);
+      node(svg,"circle",{cx:pos,cy:398,r:5,fill:color});
+      node(svg,"text",{x:pos+12,y:403,fill:color},name+(log[1]?" (log)":""));
+    });
+  }
+  function zoom(factor) {
+    const range = (view[0][1]-view[0][0])/(initial[0][1]-initial[0][0]);
+    if (range*factor < .001 || range*factor > 2) return;
+    view = view.map(([a,b]) => [(a+b-(b-a)*factor)/2,(a+b+(b-a)*factor)/2]);
+    draw();
+  }
+  function save() {
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],
+      {type:"image/svg+xml"}));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "figure-"+(index+1)+".svg";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+  for (const [label,fn] of [["Zoom +",()=>zoom(.7)],["Zoom −",()=>zoom(1/.7)],
+      ["Reset",()=>{view=initial; draw();}],["Save SVG",save]]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.onclick = fn;
+    toolbar.append(button);
+  }
+  const point = e => new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  let drag;
+  svg.onpointerdown = e => {
+    svg.setPointerCapture(e.pointerId);
+    drag = {start:point(e), bounds:view};
+  };
+  svg.onlostpointercapture = () => { drag = null; };
+  svg.onpointerleave = clearPoint;
+  svg.onpointermove = e => {
+    const p = point(e);
+    if (drag) {
+      const delta = [(drag.start.x-p.x)/W,(p.y-drag.start.y)/H];
+      view = drag.bounds.map(([a,b],i) => [a,b].map(v => v+delta[i]*(b-a)));
+      draw();
+      return;
+    }
+    let best = Infinity, nearest;
+    data.forEach((row,i) => {
+      const px = x(row[0]);
+      if (px<L || px>L+W) return;
+      for (let j=1; j<row.length; j++) {
+        const py = y(row[j]);
+        const d = (p.x-px)**2+(p.y-py)**2;
+        if (py<T || py>T+H || d>=best) continue;
+        best = d;
+        nearest = {i,j,px,py};
+      }
+    });
+    if (!nearest) return clearPoint();
+    const {i,j,px,py} = nearest;
+    marker.setAttribute("cx",px);
+    marker.setAttribute("cy",py);
+    svg.append(marker);
+    output.textContent = labels[0]+" = "+rows[i][0]+" · "+labels[j]+" = "+rows[i][j];
+  };
+  draw();
+}
+document.querySelectorAll(".science-plot").forEach(sciencePlot);

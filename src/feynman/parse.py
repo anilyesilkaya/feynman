@@ -21,7 +21,7 @@ from mdit_py_plugins.footnote import footnote_plugin
 from mdit_py_plugins.front_matter import front_matter_plugin
 from mdit_py_plugins.tasklists import tasklists_plugin
 
-from feynman import crossref, csv_tables, diagnostics, experiments
+from feynman import citations, crossref, csv_tables, diagnostics, experiments
 
 VIZ_NAME = "viz"
 BOX_NAME = "box"
@@ -103,6 +103,7 @@ def make_md() -> MarkdownIt:
     # Cross-referencing: `@label` references (an inline rule, before emphasis so
     # it claims the `@`) and explicit `{#sec-...}` heading ids (a core rule after
     # `anchor`, so an author's section label overrides the auto-slug).
+    md.inline.ruler.before("link", "citation", citations.citation_rule)
     md.inline.ruler.before("emphasis", "xref", crossref.xref_rule)
     md.core.ruler.after("anchor", "section_id", crossref.section_id_rule)
     # Section numbers, computed once here and stamped on each heading token. The
