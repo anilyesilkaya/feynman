@@ -21,7 +21,7 @@ from markdown_it.token import Token
 
 from html import escape
 
-from feynman import boxes, crossref, csv_tables, diagnostics, directives, experiments, figures
+from feynman import boxes, citations, plots, crossref, csv_tables, diagnostics, directives, experiments, figures
 from feynman.cache import DocumentCache
 from feynman.collect import AssetCollector
 from feynman.crossref import Target
@@ -294,6 +294,9 @@ class FeynmanRenderer(RendererHTML):
         return _equation_panel(tokens[idx].content, target)
 
     # --- cross-references --------------------------------------------------
+    def citation(self, tokens, idx, options, env):
+        return env["bibliography"].cite(tokens[idx].content)
+
     def xref(self, tokens, idx, options, env):
         label = tokens[idx].content
         return crossref.render_xref(
@@ -311,6 +314,10 @@ class FeynmanRenderer(RendererHTML):
     def fence(self, tokens, idx, options, env):
         token = tokens[idx]
         info = token.info.strip()
+        if info == "{plot}":
+            root = self._collector.source_dir if self._collector else None
+            return plots.render(token.content, root, env.get("source"),
+                                lambda s: self._render_caption(s, options, env))
         if _is_executable(info):
             return self._render_executable(token.content)
         lang = info.split()[0] if info else "text"
@@ -597,5 +604,8 @@ def render_document(
         if name not in renderer.rules:
             renderer.rules[name] = rule.__get__(renderer)
     md.renderer = renderer
-    body = renderer.render(tokens, md.options, {"source": source})
+    root = collector.source_dir if collector else None
+    bib = citations.Bibliography(root, doc.meta.get("bibliography"), source)
+    body = renderer.render(tokens, md.options, {"source": source, "bibliography": bib})
+    body += bib.html()
     return doc, body

@@ -205,6 +205,47 @@ base_url: https://username.github.io/notes
   broken relative links and missing local HTML anchors. They do not contact
   external sites. A failed check leaves your published pages in place.
 
+### Scientific plots, citations and PDF export
+
+Build the complete [receiver comparison](examples/link.md) with
+`feynman build examples/link.md --inline --strict`. The resulting page works
+offline. It uses the existing build dependencies and native browser APIs.
+
+````markdown
+---
+bibliography: link.bib
+---
+
+For background see [@shannon1948].
+
+```{plot}
+csv: data/link.csv
+x: SNR (dB)
+y: [Baseline, Candidate]
+yscale: log
+caption: "**Figure 1.** Block error rate versus SNR."
+```
+````
+
+- Use CSV headers for `x` and `y`. A single y column can be a scalar.
+  The default is a line through the rows in file order. Use `type: scatter`
+  for points only. Each of `xscale` and `yscale` accepts `linear` or `log`
+  (base 10). Values must be finite and positive on a log axis. Invalid
+  data generates a build warning and suppresses the plot.
+- Hover to inspect a sample, drag to pan, or zoom and reset with the buttons.
+  **Save SVG** downloads the current view. Expand **Data** for the numeric
+  table, also available without JavaScript.
+- Keep CSV and BibTeX files under the Markdown document's directory.
+  Cite multiple works as `[@key1; @key2]`. Numbers follow first mention
+  within each document. Only cited entries appear in References.
+  The reader supports literal braced, quoted and numeric BibTeX fields,
+  including author, title, journal, booktitle, publisher, year, DOI and URL.
+  Use UTF-8 text. Macro expansion, concatenation and TeX commands are unsupported.
+- Choose **PDF** in the header, then **Save as PDF** in the browser print
+  dialog. Turn off browser headers and footers. The graph prints at the
+  current zoom. Put `<div class="page-break"></div>` on its own line
+  between paragraphs to start a new page.
+
 ### Publish results from a CSV file
 
 Export a results table from MATLAB, Python or a lab instrument. Save it
