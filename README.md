@@ -12,6 +12,7 @@ visualisation — all from a single page, with almost no JavaScript shipped to t
 browser.
 
 [Blog quickstart](#write-and-publish-a-technical-blog) ·
+[CSV results](#publish-results-from-a-csv-file) ·
 [Interactive experiments](#interactive-python-experiments) ·
 [Execution cache](#reuse-calculations-across-edits)
 
@@ -203,6 +204,38 @@ base_url: https://username.github.io/notes
 - `check` and `publish` build in a temporary folder and fail on diagnostics,
   broken relative links and missing local HTML anchors. They do not contact
   external sites. A failed check leaves your published pages in place.
+
+### Publish results from a CSV file
+
+Export a results table from MATLAB, Python or a lab instrument. Save it
+beside the Markdown file or in a subdirectory. Rebuild after each export
+to update the table, even with Python cell execution disabled.
+
+```markdown
+See @tbl-sweep for the measured error rates.
+
+{#tbl-sweep .sortable .striped caption="Block error rate by SNR."}
+:::csv data/bler.csv
+```
+
+The directive takes one line. Everything after the space is the relative
+path, including any spaces in the filename. The optional line above it takes
+the same attributes as a pipe table. Only the caption uses Markdown.
+Cells stay literal, so identifiers like `001` and rates like `1.20e-3`
+keep their original spelling.
+
+Use a comma-separated UTF-8 file with named columns and at least one data
+row. Quote fields containing commas or newlines. Blank lines are skipped.
+Missing files, invalid UTF-8 and inconsistent row widths produce a warning
+and a placeholder. Use `--strict` to prevent publishing a broken page.
+All rows and columns are embedded in the HTML, so export only the data
+you intend to publish. Readers can view it offline without the CSV.
+
+Try [the receiver sweep](examples/bler.md) with its [sample data](examples/data/bler.csv).
+
+```bash
+feynman build examples/bler.md --inline --strict
+```
 
 ### Interactive Python experiments
 
