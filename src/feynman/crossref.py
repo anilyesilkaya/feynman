@@ -70,6 +70,9 @@ PREFIX_KINDS: dict[str, Kind] = {
     "viz": Kind("viz", "Figure", "figures"),
     "lst": Kind("lst", "Listing", "listings"),
     "tbl": Kind("tbl", "Table", "tables"),
+    "walk": Kind("walk", "Walkthrough", "walkthroughs"),
+    "q": Kind("q", "Exercise", "exercises"),
+    "der": Kind("der", "Derivation", "derivations"),
 }
 
 
@@ -282,7 +285,7 @@ def collect_targets(
                 register(parse_cell_label(tok.content))
             else:
                 register(brace_id(tok.info))
-        elif tok.type == "experiment":
+        elif tok.type in ("experiment", "walkthrough", "container_question_open", "container_derivation_open"):
             register(tok.meta.get("id"))
         elif tok.type == "container_viz_open":
             # The viz id (``#viz-...``) is parsed by the directive module, so

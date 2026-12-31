@@ -14,7 +14,7 @@ import pytest
 from feynman.build import build_document
 
 REPO = Path(__file__).resolve().parents[1]
-DEMO = REPO / "examples" / "demo.md"
+DEMO = REPO / "tests" / "fixtures" / "examples" / "demo.md"
 
 
 @pytest.fixture(scope="module")

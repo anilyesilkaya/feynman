@@ -1,0 +1,23 @@
+name: Test Feynman
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e ".[demo,dev]" playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m pytest
+        env:
+          FEYNMAN_BROWSER_TESTS: "1"
+      - run: feynman check examples

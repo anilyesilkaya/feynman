@@ -15,7 +15,7 @@ from feynman.build import build_document
 from feynman.themes import DEFAULT_THEME, THEMES, resolve
 
 REPO = Path(__file__).resolve().parents[1]
-EXAMPLES = REPO / "examples"
+EXAMPLES = REPO / "tests" / "fixtures" / "examples"
 
 
 def _write(tmp_path, front_matter: str, body: str = "\n## Section {#sec-a}\n\nText.\n"):

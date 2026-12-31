@@ -21,7 +21,7 @@ from markdown_it.token import Token
 
 from html import escape
 
-from feynman import boxes, citations, plots, crossref, csv_tables, diagnostics, directives, experiments, figures
+from feynman import boxes, citations, plots, crossref, csv_tables, diagnostics, directives, experiments, figures, learning
 from feynman.cache import DocumentCache
 from feynman.collect import AssetCollector
 from feynman.crossref import Target
@@ -254,6 +254,10 @@ class FeynmanRenderer(RendererHTML):
         # Per-viz scroll-mode state (set in container_viz_open); see there.
         self._viz_scroll = False
         self._viz_steps_opened = False
+        self._question_counter = 0
+        self._question_groups = []
+        self.rules["container_derive-step_open"] = self.derive_step_open
+        self.rules["container_derive-step_close"] = self.derive_step_close
 
     def _render_caption(self, text: str, options, env) -> str:
         """Render caption text (from a token attribute) as inline Markdown.
@@ -309,6 +313,67 @@ class FeynmanRenderer(RendererHTML):
                              0, options, env)
         target = self._targets.get(token.meta.get("id"))
         return experiments.render(token, target, self._cache, listing)
+
+    # --- learning directives -----------------------------------------------
+    def walkthrough(self, tokens, idx, options, env):
+        token = tokens[idx]
+        return learning.render_walkthrough(token, self._targets.get(token.meta.get("id")), self._cache, env)
+
+    def container_question_open(self, tokens, idx, options, env):
+        self._question_counter += 1
+        self._question_groups.append(f"feynman-question-{self._question_counter}")
+        token = tokens[idx]
+        return learning.render_question_open(token, self._targets.get(token.meta.get("id")))
+
+    def container_question_close(self, tokens, idx, options, env):
+        self._question_groups.pop()
+        return "</section>"
+
+    def learning_options_open(self, tokens, idx, options, env):
+        return '<div class="learning-options" role="group" aria-label="Answer choices">'
+
+    def learning_options_close(self, tokens, idx, options, env):
+        return "</div>"
+
+    def learning_option_open(self, tokens, idx, options, env):
+        name = self._question_groups[-1]
+        value = tokens[idx].meta["index"]
+        return (f'<label class="learning-option"><input type="radio" name="{name}" '
+                f'value="{value}" disabled><span><span class="choice-number">{value}.</span> ')
+
+    def learning_option_close(self, tokens, idx, options, env):
+        return "</span></label>"
+
+    def learning_response(self, tokens, idx, options, env):
+        return learning.render_response(tokens[idx])
+
+    def container_hint_open(self, tokens, idx, options, env):
+        title = escape(tokens[idx].meta["spec"].get("title") or "Hint")
+        return f'<details class="learning-hint"><summary>{title}</summary>'
+
+    def container_hint_close(self, tokens, idx, options, env):
+        return "</details>"
+
+    def container_explanation_open(self, tokens, idx, options, env):
+        title = escape(tokens[idx].meta["spec"].get("title") or "Explanation")
+        return f'<details class="learning-explanation"><summary>{title}</summary>'
+
+    def container_explanation_close(self, tokens, idx, options, env):
+        return "</details>"
+
+    def container_derivation_open(self, tokens, idx, options, env):
+        token = tokens[idx]
+        return learning.render_derivation_open(token, self._targets.get(token.meta.get("id")))
+
+    def container_derivation_close(self, tokens, idx, options, env):
+        return learning.render_derivation_close()
+
+    def derive_step_open(self, tokens, idx, options, env):
+        title = escape(tokens[idx].meta["spec"].get("title") or "Step")
+        return f'<div class="derive-step" data-derive-step><div class="derive-title">{title}</div>'
+
+    def derive_step_close(self, tokens, idx, options, env):
+        return "</div>"
 
     # --- code fences -------------------------------------------------------
     def fence(self, tokens, idx, options, env):
@@ -606,6 +671,9 @@ def render_document(
     md.renderer = renderer
     root = collector.source_dir if collector else None
     bib = citations.Bibliography(root, doc.meta.get("bibliography"), source)
-    body = renderer.render(tokens, md.options, {"source": source, "bibliography": bib})
+    env = {"source": source, "bibliography": bib,
+           "line_offset": text[:len(text) - len(doc.body)].count("\n")}
+    learning.validate(tokens, env)
+    body = renderer.render(tokens, md.options, env)
     body += bib.html()
     return doc, body

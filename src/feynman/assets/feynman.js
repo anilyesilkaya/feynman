@@ -1359,3 +1359,141 @@ function sciencePlot(figure, index) {
   draw();
 }
 document.querySelectorAll(".science-plot").forEach(sciencePlot);
+
+// Learning cards: build-time data only, with progressive enhancement.
+function initWalkthrough(root) {
+  const frames = JSON.parse(root.dataset.walkthrough);
+  const lines = Array.from(root.querySelectorAll("[data-line]"));
+  const code = root.querySelector(".walk-code");
+  const controls = root.querySelector(".learning-controls");
+  const range = controls.querySelector("input");
+  const prev = controls.querySelector("[data-prev]");
+  const next = controls.querySelector("[data-next]");
+  const output = controls.querySelector("output");
+  const array = root.querySelector(".walk-state .walk-array");
+  const variables = root.querySelector(".walk-state .walk-variables");
+  const note = root.querySelector(".walk-state .walk-note");
+  function make(tag, value) {
+    const el = document.createElement(tag);
+    if (value !== undefined) el.textContent = value;
+    return el;
+  }
+  function paint(index) {
+    const frame = frames[index];
+    lines.forEach(line => {
+      const active = Number(line.dataset.line) === frame.line;
+      line.classList.toggle("active", active);
+      if (active) line.setAttribute("aria-current", "step");
+      else line.removeAttribute("aria-current");
+    });
+    const activeLine = lines[frame.line - 1];
+    if (activeLine.offsetTop < code.scrollTop) {
+      code.scrollTop = activeLine.offsetTop;
+    } else if (activeLine.offsetTop + activeLine.offsetHeight > code.scrollTop + code.clientHeight) {
+      code.scrollTop = activeLine.offsetTop + activeLine.offsetHeight - code.clientHeight;
+    }
+    variables.replaceChildren(...Object.entries(frame.variables).map(([key, value]) => {
+      const item = make("div");
+      item.append(make("dt", key), make("dd", JSON.stringify(value)));
+      return item;
+    }));
+    array.hidden = frame.array === null;
+    array.replaceChildren(...(frame.array || []).map((value, i) => {
+      const item = make("li");
+      if (frame.active.includes(i)) item.classList.add("active");
+      item.append(make("small", i), make("span", JSON.stringify(value)));
+      return item;
+    }));
+    const activeCell = array.querySelector(".active");
+    if (activeCell && (activeCell.offsetLeft < array.scrollLeft ||
+        activeCell.offsetLeft + activeCell.offsetWidth > array.scrollLeft + array.clientWidth)) {
+      array.scrollLeft = Math.max(0, activeCell.offsetLeft - (array.clientWidth - activeCell.offsetWidth) / 2);
+    }
+    note.textContent = frame.note;
+    range.value = index;
+    range.setAttribute("aria-valuetext", `Step ${index+1} of ${frames.length}`);
+    output.textContent = `Step ${index+1} of ${frames.length} · Line ${frame.line}`;
+    prev.disabled = index === 0;
+    next.disabled = index === frames.length - 1;
+  }
+  range.addEventListener("input", () => paint(Number(range.value)));
+  prev.addEventListener("click", () => paint(Number(range.value) - 1));
+  next.addEventListener("click", () => paint(Number(range.value) + 1));
+  paint(0);
+  controls.hidden = false;
+}
+
+function initQuestion(root) {
+  const check = root.querySelector(":scope > [data-check]");
+  if (!check) return;
+  const spec = JSON.parse(check.dataset.check);
+  const output = check.querySelector("output");
+  const number = root.querySelector(":scope > .learning-response input");
+  const choices = Array.from(root.querySelectorAll(":scope > .learning-options input"));
+  const inputs = number ? [number] : choices;
+  inputs.forEach(input => {
+    input.disabled = false;
+    input.addEventListener("input", () => {
+      output.textContent = "";
+      delete output.dataset.result;
+    });
+  });
+  function evaluate() {
+    const selected = number ? number.valueAsNumber : choices.find(input => input.checked)?.value;
+    if (selected === undefined || (number && !Number.isFinite(selected))) {
+      output.textContent = number ? "Enter a number first." : "Select one answer first.";
+      delete output.dataset.result;
+      return;
+    }
+    const correct = number ? (spec.tolerance === 0 ? selected === spec.answer :
+      Math.abs(selected - spec.answer) <= spec.tolerance + Number.EPSILON * Math.max(Math.abs(selected), Math.abs(spec.answer)))
+                           : Number(selected) === spec.correct;
+    output.dataset.result = correct ? "correct" : "incorrect";
+    output.textContent = correct ? "Correct!" : "Not quite. Try again or open a hint.";
+  }
+  check.querySelector("button").addEventListener("click", evaluate);
+  if (number) number.addEventListener("keydown", event => {
+    if (event.key === "Enter") { event.preventDefault(); evaluate(); }
+  });
+  check.hidden = false;
+}
+
+function initDerivation(root) {
+  const steps = Array.from(root.querySelectorAll(":scope > [data-derive-step]"));
+  const controls = root.querySelector(":scope > [data-derive-controls]");
+  if (steps.length < 2 || !controls) return;
+  const reveal = controls.querySelector("[data-reveal]");
+  const reset = controls.querySelector("[data-reset]");
+  const all = controls.querySelector("[data-all]");
+  const output = controls.querySelector("output");
+  let visible = 1;
+  function paint() {
+    steps.forEach((step, i) => { step.hidden = i >= visible; });
+    output.textContent = `${visible} of ${steps.length} steps`;
+    reset.disabled = visible === 1;
+    reveal.disabled = all.disabled = visible === steps.length;
+  }
+  reveal.addEventListener("click", () => { visible = Math.min(visible + 1, steps.length); paint(); });
+  reset.addEventListener("click", () => { visible = 1; paint(); });
+  all.addEventListener("click", () => { visible = steps.length; paint(); });
+  // Following a direct equation/section reference must expose its containing step.
+  function revealAnchor() {
+    let id;
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch (_) { return; }
+    const target = id && document.getElementById(id);
+    const index = target ? steps.findIndex(step => step.contains(target)) : -1;
+    if (index >= visible) {
+      visible = index + 1;
+      paint();
+      target.scrollIntoView();
+    }
+  }
+  paint();
+  controls.hidden = false;
+  revealAnchor();
+  window.addEventListener("hashchange", revealAnchor);
+}
+
+document.querySelectorAll("[data-walkthrough]").forEach(initWalkthrough);
+document.querySelectorAll("[data-question]").forEach(initQuestion);
+document.querySelectorAll(".derivation").forEach(initDerivation);
