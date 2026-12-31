@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Feynman 0.4 learning directive options",
+  "description": "Validates a normalized directive object, not raw Markdown. See learning.md for container bodies and Markdown syntax.",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["directive"],
+      "properties": {
+        "directive": {"const": "walkthrough"},
+        "id": {"type": "string", "pattern": "^walk-[A-Za-z0-9_-]+$"},
+        "title": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": ["directive"],
+      "properties": {
+        "directive": {"const": "question"},
+        "id": {"type": "string", "pattern": "^q-[A-Za-z0-9_-]+$"},
+        "title": {"type": "string"},
+        "type": {"enum": ["multiple-choice", "numeric", "prediction", "programming"], "default": "multiple-choice"},
+        "answer": {"type": "number"},
+        "tolerance": {"type": "number", "minimum": 0, "default": 0}
+      },
+      "additionalProperties": false,
+      "if": {"properties": {"type": {"const": "numeric"}}, "required": ["type"]},
+      "then": {"required": ["answer"]},
+      "else": {"not": {"anyOf": [{"required": ["answer"]}, {"required": ["tolerance"]}]}}
+    },
+    {
+      "type": "object",
+      "required": ["directive"],
+      "properties": {
+        "directive": {"const": "derivation"},
+        "id": {"type": "string", "pattern": "^der-[A-Za-z0-9_-]+$"},
+        "title": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": ["directive"],
+      "properties": {
+        "directive": {"enum": ["derive-step", "hint", "explanation"]},
+        "title": {"type": "string"}
+      },
+      "additionalProperties": false
+    }
+  ]
+}

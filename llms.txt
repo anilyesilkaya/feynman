@@ -1,0 +1,27 @@
+# Feynman
+
+> Python-native, static technical publishing from Markdown. Build-time maths,
+> Python experiments, walkthroughs, exercises and progressive derivations;
+> no required browser framework, runtime Python or backend.
+
+## Authoring
+- [Quickstart](README.md): install, build, preview and publish.
+- [Authoring reference](docs/reference.md): Markdown dialect, code, plots, CSV, bibliography, themes, books, deployment.
+- [Learning components](docs/learning.md): walkthroughs, questions and derivations.
+- [Learning directive schema](docs/learning-directives.schema.json): structured option validation.
+- [Agent instructions](AGENTS.md): authoring and development conventions.
+
+## Examples
+- [First page](examples/getting-started.md)
+- [Interactive estimate](examples/learn-the-mean.md)
+- [Algorithm walkthrough](examples/binary-search.md)
+- [Scientific report](examples/scientific-report.md)
+- [Visualisation gallery](examples/visualisation-gallery.md)
+- [API reference](examples/reference-card.md)
+- [Computational notebook](examples/computational-notebook.md)
+- [Book chapter](examples/probability/01-outcomes.md)
+
+## Validation
+Run feynman doctor, then feynman build <file.md> --inline --strict.
+For a collection run feynman check <folder> --drafts.
+Only build trusted documents; Python runs with the author's permissions.

@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from feynman import __version__, cache, diagnostics, preview, publishing
+from feynman.doctor import run_doctor
 from feynman.build import build_document
 from feynman.collection import build_all, build_book
 from feynman.editor import DEFAULT_PORT, EditorUnavailableError, serve_editor
@@ -147,6 +148,9 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     default_source = publishing.default_source()
+    doctor = sub.add_parser("doctor", help="Check dependencies, runtime assets and site configuration.")
+    doctor.add_argument("source_dir", nargs="?", type=Path, default=None,
+                        help="Optional content folder whose configuration should be checked.")
     new = sub.add_parser("new", help="Start a dated Markdown draft.")
     new.add_argument("title")
     new.add_argument(
@@ -210,6 +214,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _run(args) -> int:
+    if args.command == "doctor":
+        return run_doctor(args.source_dir)
     if args.command == "new":
         dest = publishing.new_post(args.title, args.source_dir)
         print(f"Draft created at {dest}. Set draft: false when ready.")

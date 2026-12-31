@@ -17,7 +17,7 @@ from feynman import cli, collection
 from feynman.build import build_document
 
 REPO = Path(__file__).resolve().parents[1]
-EXAMPLES = REPO / "examples"
+EXAMPLES = REPO / "tests" / "fixtures" / "examples"
 
 
 def _chapter(title, *, order=None, body="Prose.", **meta):
