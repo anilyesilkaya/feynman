@@ -304,9 +304,9 @@ def render_response(token):
     if qtype in ("prediction", "programming"):
         label = "Your prediction" if qtype == "prediction" else "Your code"
         return (f'<label class="learning-response">{label}'
-                '<textarea rows="4" spellcheck="false"></textarea></label>')
+                '<textarea rows="4" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label>')
     if qtype == "numeric":
-        response = '<label class="learning-response">Your answer <input type="number" step="any" disabled></label>'
+        response = '<label class="learning-response">Your answer <input type="number" step="any" inputmode="decimal" enterkeyhint="done" disabled></label>'
         data = {"answer": m["answer"], "tolerance": m["tolerance"]}
         solution = f'{m["answer"]:g}' + (f' (± {m["tolerance"]:g})' if m["tolerance"] else "")
     else:

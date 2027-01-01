@@ -57,9 +57,12 @@ The sum becomes 100, and dividing by 4 gives 25.
 ::::
 
 ::: box {type=info title="Try this yourself"}
-Open the Markdown source for this article and change the measurements. Run
-`feynman build examples/getting-started.md --inline --strict` to see the
-updated output.
+Open the Markdown source for this article and change the measurements. Rebuild
+the page to see the updated output.
+
+```bash
+feynman build examples/getting-started.md --inline --strict
+```
 :::
 
 ## What to explore next

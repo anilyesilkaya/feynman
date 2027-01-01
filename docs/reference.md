@@ -240,7 +240,9 @@ caption: "Mean absolute error versus sample count."
   for points only. Each of `xscale` and `yscale` accepts `linear` or `log`
   (base 10). Values must be finite and positive on a log axis. Invalid
   data generates a build warning and suppresses the plot.
-- Hover to inspect a sample, drag to pan, or zoom and reset with the buttons.
+- Tap or hover over a sample to read its value. Drag with the mouse to pan.
+  On a touchscreen, turn **Pan** on to drag the chart and off to scroll the
+  page again. Use **+** or **−** to zoom and **Reset** to restore the view.
   **Save SVG** downloads the current view. Expand **Data** for the numeric
   table, also available without JavaScript.
 - Keep CSV and BibTeX files under the Markdown document's directory.
@@ -527,6 +529,10 @@ The five built-in types and their main parameters:
 takes a `pattern` (`causal`, `fill`, `diagonal`, `circle`) and `fourier` a
 `target` (`square`, `sawtooth`, `triangle`). An unknown `type=` warns at build
 time and falls back to the grid renderer.
+
+On phones, open **Menu** for the table of contents, chapter links and print
+action. Drag the slider or tap the arrows to move through a visualisation.
+Either action pauses playback, so the selected step stays in view.
 
 **Deep-linkable steps.** A figure with a `#viz-` id reflects its current step
 into the URL as `…/page.html#viz-grid@4`, so a reader can bookmark or share the
