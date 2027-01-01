@@ -38,7 +38,7 @@
 .book-prose h2, .book-prose h3 { font-family: var(--serif); }
 .book-prose h2 { margin-top: 2.2em; }
 
-/* Header prev/next: compact icon links flanking Home; label hides when tight. */
+/* Header prev/next links move into the menu on narrow screens. */
 .chapter-nav {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 12px; color: var(--body); padding-block: 8px;
@@ -85,11 +85,13 @@
   .book-layout { display: block; padding-top: 36px; }
   .book-layout .contents, .book-layout .contents.js-only { display: none; }
   .book-prose { max-width: 100%; }
-  .chapter-nav-label { display: none; }
 }
 @media (max-width: 560px) {
   .chapter-pager { grid-template-columns: 1fr; }
-  .pager-next { text-align: left; }
+  .book-hero { padding: 28px 0 18px; }
+  .book-layout { padding: 20px 0 32px; }
+  .chapter-link { gap: 10px; }
+  .pager-next { grid-column: 1; text-align: left; }
 }
 @media print {
   .book-hero { padding-top: 20px; }

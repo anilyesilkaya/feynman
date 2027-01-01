@@ -22,8 +22,10 @@ Tukey [@tukey1977].
 {#tbl-results .sortable .striped caption="Illustrative mean absolute error."}
 :::csv data/measurements.csv
 
-The plot below uses the same CSV file as @tbl-results. Hover over the data,
-zoom in or expand the embedded table to inspect the measurements.
+The plot below uses the same CSV file as @tbl-results. Tap a point or hover
+over it to read its value. Zoom in with **+**. On a touchscreen, select **Pan**
+to move the plot and tap it again to resume scrolling. Expand **Data** to
+compare exact values.
 
 ```{plot}
 csv: data/measurements.csv

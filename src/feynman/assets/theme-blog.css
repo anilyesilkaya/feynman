@@ -46,5 +46,9 @@
   .blog-entry { display: flex; flex-wrap: wrap; gap: 10px; }
   .blog-entry div { order: 1; width: 100%; }
   .blog-time { margin-left: auto; }
-  .blog-filters { width: 100%; }
+  .blog-filters { width: 100%; flex-wrap: wrap; }
+  .blog-filters .search-input { flex: 1 1 14rem; font-size: 16px; min-height: 44px; max-width: none; }
+  .blog-series a { display: block; padding-block: 10px; min-height: 44px; }
+  .blog-series li { margin: 0; }
+  .blog-highlights { gap: 24px; padding-block: 24px; }
 }

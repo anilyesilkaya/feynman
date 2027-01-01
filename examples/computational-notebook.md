@@ -31,11 +31,11 @@ The next cell runs in the same kernel, so it can reuse the values from above.
 #| label: fig-readings
 import matplotlib.pyplot as plt
 
-fig, ax = plt.subplots(figsize=(6, 2.8))
+fig, ax = plt.subplots(figsize=(4, 2.8))
 ax.plot(range(1, len(samples) + 1), samples, "o-", label="Readings")
 ax.axhline(estimate, linestyle="--", label="Mean")
 ax.set(xlabel="Reading", ylabel="Temperature (°C)", xticks=[1, 2, 3])
-ax.legend()
+ax.legend(fontsize=11)
 fig.tight_layout()
 plt.show()
 ```

@@ -673,8 +673,14 @@ class FeynmanViz extends HTMLElement {
     bar.className = "fv-controls";
 
     this.playBtn = button("play", () => this.toggle());
-    const prev = button("‹", () => this.seek(this.step - 1));
-    const next = button("›", () => this.seek(this.step + 1));
+    const manual = step => {
+      this.stop();
+      this.seek(step);
+    };
+    const prev = button("‹", () => manual(this.step - 1));
+    const next = button("›", () => manual(this.step + 1));
+    prev.setAttribute("aria-label", "Previous step");
+    next.setAttribute("aria-label", "Next step");
 
     this.range = document.createElement("input");
     this.range.type = "range";
@@ -682,7 +688,8 @@ class FeynmanViz extends HTMLElement {
     this.range.max = String(this.steps);
     this.range.value = "0";
     this.range.setAttribute("aria-label", "Step");
-    this.range.addEventListener("input", () => this.seek(this.range.valueAsNumber));
+    this.range.addEventListener("pointerdown", () => this.stop());
+    this.range.addEventListener("input", () => manual(this.range.valueAsNumber));
 
     this.readout = document.createElement("span");
     this.readout.className = "fv-step";
@@ -693,8 +700,10 @@ class FeynmanViz extends HTMLElement {
 
   paint() {
     this.renderer.paint(this.step);
-    if (this.range) this.range.value = String(this.step);
-    if (this.readout) this.readout.textContent = this.renderer.readout(this.step);
+    this.range.value = String(this.step);
+    updateTrack(this.range);
+    this.readout.textContent = this.renderer.readout(this.step);
+    this.range.setAttribute("aria-valuetext", this.readout.textContent);
   }
 
   seek(step) {
@@ -743,13 +752,10 @@ class FeynmanViz extends HTMLElement {
   // Scroll-driven mode: drive the drawing's step from the reading position,
   // interpolating *between* the [data-viz-step] waypoints so it advances one step
   // at a time as the reader scrolls rather than snapping between the waypoints'
-  // target steps. The active waypoint (the last one whose top has crossed a
-  // reading line partway down the viewport) sets the accent; the step is then
-  // eased from its target toward the next waypoint's by how far the reading line
-  // has travelled between them. The drawing and its caption pin together in a
-  // sticky block (CSS) while the waypoints in .fv-scroll-steps scroll past. This
-  // is pure progressive enhancement: with no JS the waypoints are ordinary
-  // paragraphs and the scrubber still works.
+  // target steps. Highlight whichever waypoint is nearest the reading line,
+  // interpolating between the centres of the blocks. The drawing and caption
+  // pin together while the waypoints scroll past. Without JavaScript, the
+  // waypoints are ordinary paragraphs.
   observeScroll() {
     const steps = Array.from(
       this.scrollFigure.querySelectorAll("[data-viz-step]")
@@ -764,6 +770,7 @@ class FeynmanViz extends HTMLElement {
     const stepOf = (el) => Math.max(0, Math.min(this.steps, parseInt(el.dataset.vizStep, 10) || 0));
     this.seek(stepOf(steps[0]));
 
+    const sticky = this.scrollFigure.querySelector(".fv-sticky");
     // A rAF-throttled scan picks the active waypoint. IntersectionObserver alone
     // can't tell us "the last one above the line" without tracking every entry,
     // so a cheap bounding-box scan on scroll is simpler and exact. We gate the
@@ -772,36 +779,29 @@ class FeynmanViz extends HTMLElement {
     let queued = false;
     const update = () => {
       queued = false;
-      // Reading line: 55% down the viewport, matching where a sticky figure sits.
-      const line = window.innerHeight * 0.55;
-      // Find the active waypoint (last one whose top is above the line) and its
-      // index, so we can interpolate toward the next one.
-      let activeIdx = 0;
-      for (let i = 0; i < steps.length; i++) {
-        if (steps[i].getBoundingClientRect().top <= line) activeIdx = i;
-      }
-      const active = steps[activeIdx];
+      // On phones, read in the space below the pinned figure and caption.
+      // Use the pinned position, not the moving rect as it enters the viewport.
+      const top = parseFloat(getComputedStyle(sticky).top) || 0;
+      const stacked = steps[0].getBoundingClientRect().left < sticky.getBoundingClientRect().right;
+      const above = stacked ? top + sticky.offsetHeight : top;
+      const line = (Math.min(above, window.innerHeight) + window.innerHeight) / 2;
+      const centres = steps.map(step => {
+        const rect = step.getBoundingClientRect();
+        return rect.top + rect.height / 2;
+      });
+      let i = 0;
+      while (i + 1 < centres.length && centres[i + 1] <= line) i++;
+      const next = steps[i + 1];
+      const span = next ? centres[i + 1] - centres[i] : 0;
+      const fraction = span > 0 ? Math.max(0, (line - centres[i]) / span) : 0;
+      const active = fraction > .5 ? next : steps[i];
       if (active !== this.activeStep) {
-        if (this.activeStep) this.activeStep.removeAttribute("aria-current");
+        this.activeStep?.removeAttribute("aria-current");
         active.setAttribute("aria-current", "true");
         this.activeStep = active;
       }
-
-      // Interpolate the step from how far the reading line has travelled from
-      // the active waypoint toward the next, so the drawing steps through the
-      // intermediate frames instead of jumping straight to each target.
-      const from = stepOf(active);
-      const next = steps[activeIdx + 1];
-      let target = from;
-      if (next) {
-        const aTop = active.getBoundingClientRect().top;
-        const nTop = next.getBoundingClientRect().top;
-        const span = nTop - aTop;
-        // Fraction of the gap the reading line has crossed (0 at the active
-        // waypoint, 1 at the next); guard a zero/negative span.
-        const frac = span > 0 ? Math.max(0, Math.min(1, (line - aTop) / span)) : 0;
-        target = Math.round(from + frac * (stepOf(next) - from));
-      }
+      const from = stepOf(steps[i]);
+      const target = next ? Math.round(from + fraction * (stepOf(next) - from)) : from;
       if (target !== this.step) this.seek(target);
     };
     const queue = () => {
@@ -845,7 +845,30 @@ function button(label, onClick) {
   return b;
 }
 
+function updateTrack(input) {
+  const span = Number(input.max) - Number(input.min);
+  const fraction = span ? (input.valueAsNumber - Number(input.min)) / span : 0;
+  input.style.setProperty("--progress", (100 * fraction) + "%");
+}
+
 customElements.define("feynman-viz", FeynmanViz);
+
+// Native ranges may jump on contact, before the browser decides that a
+// gesture is a page scroll. Undo that jump when the browser takes over.
+for (const range of document.querySelectorAll(':is(.fv-controls, .exp-controls, .learning-controls) input[type="range"]')) {
+  let previous;
+  range.addEventListener("pointerdown", event => {
+    if (event.isPrimary && event.pointerType === "touch") previous = range.value;
+  });
+  range.addEventListener("pointercancel", event => {
+    if (!event.isPrimary || event.pointerType !== "touch" || previous == null) return;
+    if (previous !== range.value) {
+      range.value = previous;
+      range.dispatchEvent(new Event("input", {bubbles:true}));
+    }
+    previous = null;
+  });
+}
 
 // --- theme toggle ----------------------------------------------------------
 // The inline head script already applied any stored theme before first paint;
@@ -854,7 +877,9 @@ customElements.define("feynman-viz", FeynmanViz);
 (function initTheme() {
   const root = document.documentElement;
   const KEY = "feynman-theme";
-  if (!localStorage.getItem(KEY) && window.matchMedia &&
+  let stored;
+  try { stored = localStorage.getItem(KEY); } catch (_e) {}
+  if (!stored && window.matchMedia &&
       window.matchMedia("(prefers-color-scheme: dark)").matches) {
     root.dataset.theme = "dark";
   }
@@ -929,6 +954,41 @@ customElements.define("feynman-viz", FeynmanViz);
   });
 })();
 
+// Move the same contents list into the phone menu so current-section
+// highlighting and links stay in sync when the device rotates.
+function initPageMenu(aside) {
+  const nav = document.querySelector(".header-actions");
+  const toggle = nav?.querySelector(".menu-toggle");
+  const menu = nav?.querySelector(".page-menu");
+  if (!toggle || !menu) return;
+  const narrow = matchMedia("(max-width: 860px)");
+  const layout = aside?.parentElement;
+  const close = () => toggle.setAttribute("aria-expanded", "false");
+  function arrange() {
+    close();
+    if (aside) (narrow.matches ? menu : layout).prepend(aside);
+  }
+  toggle.addEventListener("click", () => {
+    toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
+  });
+  document.addEventListener("click", event => {
+    if (toggle.contains(event.target)) return;
+    if (!menu.contains(event.target) || event.target.closest("a, .print-paper")) close();
+  });
+  document.addEventListener("focusin", event => {
+    if (!nav.contains(event.target)) close();
+  });
+  nav.addEventListener("keydown", event => {
+    if (event.key === "Escape" && toggle.getAttribute("aria-expanded") === "true") {
+      close();
+      toggle.focus();
+    }
+  });
+  narrow.addEventListener("change", arrange);
+  arrange();
+  nav.classList.add("menu-ready");
+}
+
 // --- table of contents + reading progress ---------------------------------
 // The page ships with an empty <ol> in the sidebar; we fill it from the headings
 // so the document stays the single source of truth for its own structure.
@@ -971,6 +1031,7 @@ customElements.define("feynman-viz", FeynmanViz);
     if (aside) aside.setAttribute("aria-hidden", "false");
   }
 
+  initPageMenu(headings.length ? aside : null);
   const progress = document.querySelector(".reading-progress");
   const root = document.documentElement;
   let queued = false;
@@ -1186,6 +1247,7 @@ for (const panel of document.querySelectorAll("[data-experiment]")) {
       const value = String(values[i][input.valueAsNumber]);
       input.closest("label").querySelector("output").textContent = value;
       input.setAttribute("aria-valuetext", value);
+      updateTrack(input);
       index = index * values[i].length + input.valueAsNumber;
     });
     labels.forEach(label => {
@@ -1222,8 +1284,10 @@ function sciencePlot(figure, index) {
     tr => Array.from(tr.cells, cell => Number(cell.textContent)));
   const log = [figure.dataset.x, figure.dataset.y].map(s => s === "log");
   const data = rows.map(row => row.map((v, i) => log[i ? 1 : 0] ? Math.log10(v) : v));
-  const colors = ["#ae492c", "#136e83", "#7856ac", "#317548", "#b1740a"];
-  const L = 86, T = 24, W = 606, H = 300;
+  const palette = () => document.documentElement.dataset.theme === "dark"
+    ? ["#ef987a", "#71c3da", "#c5a8ff", "#98d4a7", "#f6c773"]
+    : ["#ae492c", "#136e83", "#7856ac", "#317548", "#996509"];
+  let L, T, W, H;
   const clip = "plot-clip-" + index;
   const initial = [[Infinity, -Infinity], [Infinity, -Infinity]];
   for (const row of data) row.forEach((v, j) => {
@@ -1241,8 +1305,13 @@ function sciencePlot(figure, index) {
   toolbar.className = "plot-tools";
   const output = document.createElement("output");
   output.setAttribute("aria-live", "off");
-  const hint = "Inspect a point · Drag to pan";
-  output.textContent = hint;
+  const touch = matchMedia("(any-pointer: coarse)");
+  const pan = button("Pan", () => {
+    pan.setAttribute("aria-pressed", String(!panning()));
+    clearPoint();
+  });
+  const panning = () => pan.getAttribute("aria-pressed") === "true";
+  pan.setAttribute("aria-pressed", "false");
   function node(parent, tag, attrs, text) {
     const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
@@ -1250,41 +1319,64 @@ function sciencePlot(figure, index) {
     parent?.append(el);
     return el;
   }
-  const svg = node(null, "svg", {viewBox:"0 0 720 414", role:"img",
+  const svg = node(null, "svg", {role:"img",
     "aria-label": labels.slice(1).join(", ") + " vs " + labels[0],
-    "font-family":"Arial, sans-serif", "font-size":16, fill:"#29342e"});
+    "font-family":"Arial, sans-serif"});
   figure.prepend(toolbar, svg, output);
   const project = (v, [a,b]) => (v-a)/(b-a);
   const x = v => L + W * project(v, view[0]);
   const y = v => T + H * (1-project(v, view[1]));
-  const marker = node(null,"circle",{r:8,fill:"none",stroke:"#29342e","stroke-width":2});
+  const marker = node(null,"circle",{r:8,fill:"none","stroke-width":2});
   function clearPoint() {
     marker.remove();
-    output.textContent = hint;
+    output.textContent = panning() ? "Drag to pan · Tap Pan again to scroll"
+      : touch.matches ? "Tap a point to inspect it" : "Inspect a point · Drag to pan";
   }
+  // Keep text sized in screen pixels instead of shrinking a desktop SVG.
+  // Bake theme colours into the drawing so downloaded SVGs stand alone.
+  const width = () => Math.max(260, Math.min(720, svg.clientWidth));
+  let drawnWidth;
   function draw() {
     clearPoint();
     svg.replaceChildren();
-    node(svg, "rect", {width:720,height:414,fill:"white"});
+    drawnWidth = width();
+    const small = drawnWidth < 510;
+    const font = small ? 12 : 15;
+    L = small ? 54 : 80;
+    T = 16;
+    W = drawnWidth - L - (small ? 23 : 30);
+    H = Math.max(176, Math.min(300, Math.round(W * .62)));
+    const style = getComputedStyle(figure);
+    const ink = style.getPropertyValue("--ink").trim();
+    const line = style.getPropertyValue("--line").trim();
+    const colors = palette();
+    marker.setAttribute("stroke", ink);
+    svg.setAttribute("fill", ink);
+    svg.setAttribute("font-size", font);
+    node(svg, "rect", {width:"100%",height:"100%",fill:style.getPropertyValue("--surface").trim()});
     const mask = node(node(svg,"defs",{}),"clipPath",{id:clip});
     node(mask,"rect",{x:L,y:T,width:W,height:H});
     view.forEach(([a,b], axis) => {
-      const base = 10 ** Math.floor(Math.log10((b-a)/5));
-      const step = log[axis] && b-a >= 3 ? Math.ceil((b-a)/7)
-        : base * [1,2,5,10].find(n => n*base >= (b-a)/6);
+      const count = axis ? 6 : Math.min(6, Math.max(2, Math.floor(W / 62)));
+      const base = 10 ** Math.floor(Math.log10((b-a)/count));
+      const step = log[axis] && b-a >= 3 ? Math.ceil((b-a)/count)
+        : base * [1,2,5,10].find(n => n*base >= (b-a)/count);
       for (let i=0; i<10; i++) {
         const v = (Math.ceil(a/step)+i)*step;
         if (v > b) break;
-        const tick = String(Number((log[axis] ? 10**v : v).toPrecision(4)));
+        const value = log[axis] ? 10**v : v;
+        const tick = String(Number(value.toPrecision(small ? 3 : 4)));
         node(svg,"line",axis
-          ? {x1:L,x2:L+W,y1:y(v),y2:y(v),stroke:"#dce2de"}
-          : {y1:T,y2:T+H,x1:x(v),x2:x(v),stroke:"#dce2de"});
-        node(svg,"text",axis
-          ? {x:L-9,y:y(v)+5,"text-anchor":"end"}
-          : {x:x(v),y:T+H+23,"text-anchor":"middle"},tick);
+          ? {x1:L,x2:L+W,y1:y(v),y2:y(v),stroke:line}
+          : {y1:T,y2:T+H,x1:x(v),x2:x(v),stroke:line});
+        const label = node(svg,"text",axis
+          ? {x:L-7,y:y(v)+4,"text-anchor":"end"}
+          : {x:x(v),y:T+H+20,"text-anchor":"middle"},tick);
+        if (!axis) label.setAttribute("x", Math.min(x(v), drawnWidth - label.getComputedTextLength()/2 - 2));
       }
     });
-    node(svg,"text",{x:L+W/2,y:376,"text-anchor":"middle"},labels[0]+(log[0]?" (log)":""));
+    node(svg,"text",{x:L+W/2,y:T+H+43,"text-anchor":"middle"},labels[0]+(log[0]?" (log)":""));
+    let left = 8, baseline = T + H + 68;
     const layer = node(svg,"g",{"clip-path":"url(#"+clip+")"});
     labels.slice(1).forEach((name,i) => {
       const color = colors[i%colors.length];
@@ -1293,10 +1385,18 @@ function sciencePlot(figure, index) {
         node(layer,"polyline",{points:points.join(" "),stroke:color,"stroke-width":2.6,fill:"none"});
       if (points.length <= 300 || figure.dataset.mode === "scatter")
         for (const [cx,cy] of points) node(layer,"circle",{cx,cy,r:4,fill:color});
-      const pos = L + i*W/(labels.length-1);
-      node(svg,"circle",{cx:pos,cy:398,r:5,fill:color});
-      node(svg,"text",{x:pos+12,y:403,fill:color},name+(log[1]?" (log)":""));
+      const key = node(svg,"text",{fill:color},name+(log[1]?" (log)":""));
+      const length = key.getComputedTextLength();
+      if (left > 8 && left + 12 + length > drawnWidth) {
+        left = 8;
+        baseline += font + 8;
+      }
+      node(svg,"circle",{cx:left,cy:baseline-4,r:4,fill:color});
+      key.setAttribute("x",left+10);
+      key.setAttribute("y",baseline);
+      left += length + 32;
     });
+    svg.setAttribute("viewBox", "0 0 " + drawnWidth + " " + (baseline + 8));
   }
   function zoom(factor) {
     const range = (view[0][1]-view[0][0])/(initial[0][1]-initial[0][0]);
@@ -1313,30 +1413,48 @@ function sciencePlot(figure, index) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
-  for (const [label,fn] of [["Zoom +",()=>zoom(.7)],["Zoom −",()=>zoom(1/.7)],
-      ["Reset",()=>{view=initial; draw();}],["Save SVG",save]]) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = label;
-    button.onclick = fn;
-    toolbar.append(button);
-  }
+  const zoomIn = button("+", () => zoom(.7));
+  const zoomOut = button("−", () => zoom(1/.7));
+  zoomIn.setAttribute("aria-label", "Zoom in");
+  zoomOut.setAttribute("aria-label", "Zoom out");
+  const reset = button("Reset", () => {
+    pan.setAttribute("aria-pressed", "false");
+    view = initial;
+    draw();
+  });
+  toolbar.append(zoomIn, zoomOut, pan, reset, button("Save SVG", save));
   const point = e => new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
   let drag;
   svg.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0) return;
     svg.setPointerCapture(e.pointerId);
-    drag = {start:point(e), bounds:view};
+    drag = {id:e.pointerId, start:point(e), bounds:view, moved:false};
   };
-  svg.onlostpointercapture = () => { drag = null; };
-  svg.onpointerleave = clearPoint;
+  svg.onlostpointercapture = e => {
+    if (drag?.id === e.pointerId) drag = null;
+  };
+  // A touch generates pointerleave on lift. Keep its reading until the
+  // next tap or change of view, and let a normal swipe scroll the page.
+  svg.onpointerleave = e => { if (e.pointerType === "mouse") clearPoint(); };
+  svg.onpointerup = e => {
+    if (drag?.id === e.pointerId && !drag.moved) inspect(point(e));
+  };
   svg.onpointermove = e => {
+    if (!e.isPrimary) return;
     const p = point(e);
-    if (drag) {
-      const delta = [(drag.start.x-p.x)/W,(p.y-drag.start.y)/H];
-      view = drag.bounds.map(([a,b],i) => [a,b].map(v => v+delta[i]*(b-a)));
-      draw();
+    if (!drag) {
+      if (e.pointerType !== "touch") inspect(p);
       return;
     }
+    const dx = drag.start.x - p.x, dy = p.y - drag.start.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    drag.moved = true;
+    if (e.pointerType === "touch" && !panning()) return;
+    const delta = [dx/W, dy/H];
+    view = drag.bounds.map(([a,b],i) => [a,b].map(v => v+delta[i]*(b-a)));
+    draw();
+  };
+  function inspect(p) {
     let best = Infinity, nearest;
     data.forEach((row,i) => {
       const px = x(row[0]);
@@ -1355,8 +1473,12 @@ function sciencePlot(figure, index) {
     marker.setAttribute("cy",py);
     svg.append(marker);
     output.textContent = labels[0]+" = "+rows[i][0]+" · "+labels[j]+" = "+rows[i][j];
-  };
+  }
   draw();
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(() => { if (width() !== drawnWidth) draw(); }).observe(svg);
+  }
+  new MutationObserver(draw).observe(document.documentElement, {attributeFilter:["data-theme"]});
 }
 document.querySelectorAll(".science-plot").forEach(sciencePlot);
 
@@ -1411,8 +1533,9 @@ function initWalkthrough(root) {
     }
     note.textContent = frame.note;
     range.value = index;
+    updateTrack(range);
     range.setAttribute("aria-valuetext", `Step ${index+1} of ${frames.length}`);
-    output.textContent = `Step ${index+1} of ${frames.length} · Line ${frame.line}`;
+    output.replaceChildren(`Step ${index+1} of ${frames.length} `, make("span", `Line ${frame.line}`));
     prev.disabled = index === 0;
     next.disabled = index === frames.length - 1;
   }
@@ -1474,7 +1597,11 @@ function initDerivation(root) {
     reveal.disabled = all.disabled = visible === steps.length;
   }
   reveal.addEventListener("click", () => { visible = Math.min(visible + 1, steps.length); paint(); });
-  reset.addEventListener("click", () => { visible = 1; paint(); });
+  reset.addEventListener("click", () => {
+    visible = 1;
+    paint();
+    root.scrollIntoView({block: "nearest"});
+  });
   all.addEventListener("click", () => { visible = steps.length; paint(); });
   // Following a direct equation/section reference must expose its containing step.
   function revealAnchor() {

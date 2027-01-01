@@ -61,34 +61,40 @@
         <span class="brand-tag">{{ tagline|e }}</span>
       </div>
       <nav class="header-actions" aria-label="Page navigation">
-        {%- if nav.prev %}
-        <a class="chapter-nav chapter-prev" href="{{ nav.prev.url }}" rel="prev" title="{{ nav.prev.title }}">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
-          <span class="chapter-nav-label">Previous</span>
-        </a>
-        {%- endif %}
         {%- if home_url %}
         <a class="home-link" href="{{ home_url }}">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5 10v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9"/></svg>
-          Home
+          <span>Home</span>
         </a>
         {%- endif %}
-        {%- if nav.next %}
-        <a class="chapter-nav chapter-next" href="{{ nav.next.url }}" rel="next" title="{{ nav.next.title }}">
-          <span class="chapter-nav-label">Next</span>
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-        </a>
-        {%- endif %}
-        {%- if publication %}
-          {%- if publication.site.author and not author_page %}
-        <a class="home-link publication-link" href="{{ publication.root }}author.html">About</a>
+        <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="page-menu">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          Menu
+        </button>
+        <div id="page-menu" class="page-menu">
+          {%- if nav.prev %}
+          <a class="chapter-nav chapter-prev" href="{{ nav.prev.url }}" rel="prev" title="{{ nav.prev.title }}">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+            <span class="chapter-nav-label">Previous</span>
+          </a>
           {%- endif %}
-          {%- if publication.canonical %}
-        <a class="home-link publication-link" href="{{ publication.root }}feed.xml">RSS</a>
+          {%- if nav.next %}
+          <a class="chapter-nav chapter-next" href="{{ nav.next.url }}" rel="next" title="{{ nav.next.title }}">
+            <span class="chapter-nav-label">Next</span>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </a>
           {%- endif %}
-        {%- endif %}
-        {%- block header_extra %}{% endblock %}
-        <button type="button" class="icon-button js-only print-paper" title="Print or save as PDF" aria-label="Print or save as PDF">PDF</button>
+          {%- if publication %}
+            {%- if publication.site.author and not author_page %}
+          <a class="home-link publication-link" href="{{ publication.root }}author.html">About</a>
+            {%- endif %}
+            {%- if publication.canonical %}
+          <a class="home-link publication-link" href="{{ publication.root }}feed.xml">RSS</a>
+            {%- endif %}
+          {%- endif %}
+          {%- block header_extra %}{% endblock %}
+          <button type="button" class="icon-button js-only print-paper" title="Print or save as PDF" aria-label="Print or save as PDF"><span class="print-label">Print / </span>PDF</button>
+        </div>
         <button class="icon-button feynman-theme-toggle js-only" type="button" aria-label="Switch to dark theme" aria-pressed="false">
           <svg class="icon moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 13.2A8.6 8.6 0 0 1 10.8 3.5 8.7 8.7 0 1 0 20.5 13.2Z"/></svg>
           <svg class="icon sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>

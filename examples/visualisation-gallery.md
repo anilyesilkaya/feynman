@@ -7,7 +7,8 @@ tags: [authoring, visualisation]
 ---
 
 Feynman's built-in visualisations use the same step controls. They need no
-Python execution, and you can change their parameters in the source.
+Python execution. Drag the slider to jump to a step, or tap the arrows to move
+one step at a time. Moving the slider pauses playback.
 
 ## A grid revealed by reading
 
