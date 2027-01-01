@@ -199,12 +199,12 @@ svg { display: block; max-width: 100%; }
 .page-menu .chapter-prev { order: -1; }
 @media screen and (max-width: 860px) {
   html { scroll-padding-top: 72px; }
-  .brand-tag { display: none; }
   .feynman-header-inner {
     position: relative; min-height: 58px; height: auto; gap: 4px;
     padding-block: 6px; flex-wrap: wrap;
   }
   .feynman-wordmark { font-size: 26px; display: flex; align-items: center; min-height: 44px; }
+  :root:not(.js) .feynman-header { position: static; }
   .feynman-header .header-actions { flex-wrap: wrap; gap: 6px; margin-left: auto; }
   .header-actions :is(a, button) {
     min-width: 44px; min-height: 44px; justify-content: center;
@@ -343,6 +343,8 @@ svg { display: block; max-width: 100%; }
 /* --- prose ----------------------------------------------------------- */
 main { overflow-wrap: anywhere; }
 .feynman-prose { min-width: 0; max-width: 815px; }
+/* Without the generated contents, the prose is the only grid item. */
+:root:not(.js) #notebook > .feynman-prose { grid-column: 1 / -1; width: 100%; margin-inline: auto; }
 .feynman-prose img { max-width: 100%; height: auto; }
 .feynman-prose table { overflow-wrap: normal; }
 .feynman-prose h2 {
@@ -1158,6 +1160,7 @@ feynman-viz {
   .plot-tools button { padding: 4px; }
   .science-plot output { font-size: 12px; margin-block: 6px; }
   .feynman-prose :is(th, td) { padding: .45rem; font-size: .875rem; }
+  .feynman-prose .feynman-table-compact :is(th, td) { padding-inline: .3rem; }
   .feynman-code .highlight pre, .feynman-cell .highlight pre {
     padding: 12px; font: 13px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
   }
@@ -1215,6 +1218,9 @@ feynman-viz {
     padding: .2rem .12rem; border-width: 2px;
   }
   .learning-card .walk-array li.active { padding: .2rem .12rem; }
+  .learning-card .walk-transcript > ol { list-style-position: inside; padding-left: 0; }
+  .walk-transcript .walk-array { flex-wrap: wrap; gap: 2px; }
+  .walk-transcript .walk-array li { min-width: 1.4rem; flex-grow: 0; }
   .learning-card .walk-variables { grid-template-columns: repeat(auto-fit, minmax(min(4.8rem, 100%), 1fr)); gap: 5px; }
   .walk-variables > div { padding: .35rem .45rem; }
   .learning-card .walk-note { line-height: 1.5; margin-bottom: 0; }

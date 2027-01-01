@@ -77,6 +77,8 @@ def test_learning_interactions(tmp_path, browser):
     page.goto(urls["learn-the-mean"])
     assert page.locator(".derive-step:visible").count() == 4
     assert page.locator(".learning-answer summary").first.is_visible()
+    page.set_viewport_size({"width": 915, "height": 412})
+    assert page.locator("article").bounding_box()["width"] > 600
 
 
 @pytest.fixture(scope="module")
